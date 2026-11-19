@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/device_services.dart';
@@ -42,7 +43,7 @@ class QiblaScreen extends ConsumerWidget {
             Expanded(
               child: bearing.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (qiblaBearing) {
                   final deviceHeading = heading.value;
                   final hasSensor = deviceHeading != null;
@@ -79,21 +80,44 @@ class QiblaScreen extends ConsumerWidget {
                                 headingToQibla: angleRad,
                                 aligned: info.aligned && hasSensor,
                               ),
+                              // Merkez: ibrenin göbeğini örten beyaz hub. Derece
+                              // eskiden burada ibrenin ÜSTÜNE yazılıyordu.
                               child: Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.mosque_rounded,
-                                        color: AppColors.goldInk, size: 30),
-                                    Text('${qiblaBearing.toStringAsFixed(0)}°',
-                                        style: AppTypography.display(
-                                            size: 28, color: AppColors.goldInk)),
-                                  ],
+                                child: Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.emerald900,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: AppColors.line),
+                                    boxShadow: AppColors.cardShadow,
+                                  ),
+                                  child: Icon(PhosphorIconsRegular.mosque,
+                                      color: AppColors.goldInk, size: 24),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 24),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldFaint,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Kıble açısı ${qiblaBearing.toStringAsFixed(0)}°',
+                              style: AppTypography.body(
+                                size: 14,
+                                weight: FontWeight.w600,
+                                color: AppColors.goldInk,
+                              ).copyWith(fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ]),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
                           if (!hasSensor)
                             Padding(
                               padding:

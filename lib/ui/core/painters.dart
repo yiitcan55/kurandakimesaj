@@ -42,11 +42,11 @@ class TasbihPainter extends CustomPainter {
     for (var i = 0; i < beads; i++) {
       final isNow = i == filled && filled < beads;
       final on = i < filled;
-      final rad = isNow ? 9.5 : 7.2;
+      final rad = isNow ? 8.0 : 6.0;
       if (isNow) {
         c.drawCircle(
           pts[i],
-          15,
+          12,
           Paint()..color = AppColors.goldBright.withValues(alpha: 0.18),
         );
       }
@@ -54,10 +54,22 @@ class TasbihPainter extends CustomPainter {
         ..shader = RadialGradient(
           center: const Alignment(-0.3, -0.4),
           colors: on || isNow
-              ? const [Color(0xFFF6E09A), AppColors.gold, Color(0xFF9C7D36)]
-              : const [Color(0xFF1E4434), Color(0xFF0C2017)],
+              ? const [AppColors.goldBright, AppColors.gold, AppColors.goldSoft]
+              // Boş tane: beyaz→soluk yeşil + ince çerçeve (eski koyu zümrüt
+              // taneler beyaz zeminde siyah benek gibi duruyordu).
+              : const [Color(0xFFFFFFFF), AppColors.goldFaint],
         ).createShader(Rect.fromCircle(center: pts[i], radius: rad));
       c.drawCircle(pts[i], rad, fill);
+      if (!on && !isNow) {
+        c.drawCircle(
+          pts[i],
+          rad,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = const Color(0xFFC9DCC1),
+        );
+      }
     }
 
     // imame (lider boncuk) + püskül

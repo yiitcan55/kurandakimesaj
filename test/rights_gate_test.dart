@@ -103,8 +103,8 @@ void main() {
 
       await _pickVideo(tester);
 
-      ElevatedButton publishButton() =>
-          tester.widget<ElevatedButton>(find.byKey(const Key('create_post_publish')));
+      FilledButton publishButton() =>
+          tester.widget<FilledButton>(find.byKey(const Key('create_post_publish')));
 
       // Medya seçili ama telif onayı yok → hâlâ kilitli.
       expect(publishButton().onPressed, isNull);
@@ -159,7 +159,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<ElevatedButton>(
+            .widget<FilledButton>(
               find.byKey(const Key('create_post_publish')),
             )
             .onPressed,

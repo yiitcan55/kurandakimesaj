@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -50,11 +51,6 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   _InterestSetting(settings: settings),
 
-                  const SizedBox(height: 28),
-                  // ── Görünüm ───────────────────────────────────────────
-                  SectionLabel(eyebrow: 'Görünüm', title: 'Tema'),
-                  const SizedBox(height: 12),
-                  _ThemeSetting(settings: settings),
 
                   const SizedBox(height: 28),
                   // ── Hakkında & Yasal ──────────────────────────────────
@@ -63,19 +59,19 @@ class SettingsScreen extends ConsumerWidget {
                   const _AboutCard(),
                   const SizedBox(height: 12),
                   _LegalRow(
-                    icon: Icons.privacy_tip_rounded,
+                    icon: PhosphorIconsRegular.shieldWarning,
                     label: 'Gizlilik Politikası',
                     onTap: () => _openExternalUrl(context, _privacyPolicyUri),
                   ),
                   const SizedBox(height: 8),
                   _LegalRow(
-                    icon: Icons.gavel_rounded,
+                    icon: PhosphorIconsRegular.gavel,
                     label: 'Kullanım Koşulları',
                     onTap: () => _openExternalUrl(context, _termsUri),
                   ),
                   const SizedBox(height: 8),
                   _LegalRow(
-                    icon: Icons.mail_rounded,
+                    icon: PhosphorIconsRegular.envelopeSimple,
                     label: 'İletişim & Destek',
                     onTap: () => _openExternalUrl(context, _supportUri),
                   ),
@@ -85,7 +81,7 @@ class SettingsScreen extends ConsumerWidget {
                   SectionLabel(eyebrow: 'Topluluk', title: 'Güvenlik'),
                   const SizedBox(height: 12),
                   _LegalRow(
-                    icon: Icons.person_off_rounded,
+                    icon: PhosphorIconsRegular.userMinus,
                     label: 'Engellenen kullanıcılar',
                     onTap: () => context.push('/blocked-users'),
                   ),
@@ -96,7 +92,7 @@ class SettingsScreen extends ConsumerWidget {
                       false) ...[
                     const SizedBox(height: 8),
                     _LegalRow(
-                      icon: Icons.shield_moon_rounded,
+                      icon: PhosphorIconsRegular.shieldCheck,
                       label: 'İçerik moderasyonu',
                       onTap: () => context.push('/moderation'),
                     ),
@@ -107,7 +103,7 @@ class SettingsScreen extends ConsumerWidget {
                   SectionLabel(eyebrow: 'Oturum', title: 'Hesap'),
                   const SizedBox(height: 12),
                   if (auth.isSignedIn) ...[
-                    FilledButton.tonal(
+                    OutlinedButton(
                       onPressed: () async {
                         await auth.signOut();
                         if (context.mounted) context.go('/home');
@@ -117,20 +113,14 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () => _confirmDeleteAccount(context, ref),
-                      icon: Icon(
-                        Icons.delete_forever_rounded,
-                        color: AppColors.danger,
-                      ),
-                      label: Text(
-                        'Hesabı sil',
-                        style: AppTypography.body(
-                          size: 15,
-                          color: AppColors.danger,
-                        ),
-                      ),
+                      icon: const Icon(PhosphorIconsRegular.trash),
+                      label: const Text('Hesabı sil'),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: AppColors.line),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        foregroundColor: AppColors.danger,
+                        side: BorderSide(
+                          color: AppColors.danger.withValues(alpha: 0.35),
+                          width: 1.4,
+                        ),
                       ),
                     ),
                   ] else
@@ -255,7 +245,7 @@ class _NotificationSetting extends ConsumerWidget {
     return AppCard(
       child: Row(
         children: [
-          Icon(Icons.notifications_active_rounded, color: AppColors.goldInk),
+          Icon(PhosphorIconsRegular.bellRinging, color: AppColors.goldInk),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -290,55 +280,6 @@ class _NotificationSetting extends ConsumerWidget {
                 await ctrl.setNotifications(false);
               }
             },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ThemeSetting extends ConsumerWidget {
-  const _ThemeSetting({required this.settings});
-  final AppSettings settings;
-
-  static const _labels = {
-    ThemeMode.system: 'Sistem',
-    ThemeMode.light: 'Açık',
-    ThemeMode.dark: 'Koyu',
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Uygulama teması',
-            style: AppTypography.body(
-              size: 15,
-              weight: FontWeight.w600,
-              color: AppColors.cream,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Sistem, cihaz ayarını takip eder',
-            style: AppTypography.body(size: 12, color: AppColors.muted),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final m in ThemeMode.values)
-                GoldChip(
-                  label: _labels[m]!,
-                  selected: settings.themeMode == m,
-                  onTap: () =>
-                      ref.read(settingsProvider.notifier).setThemeMode(m),
-                ),
-            ],
           ),
         ],
       ),
@@ -408,7 +349,7 @@ class _AboutCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Sürüm 1.0.0',
+            'Sürüm 1.0.4', // ponytail: elle — pubspec version değişince güncelle (package_info yok)
             style: AppTypography.body(size: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 8),
@@ -447,7 +388,7 @@ class _LegalRow extends StatelessWidget {
               style: AppTypography.body(size: 15, color: AppColors.cream),
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
         ],
       ),
     );

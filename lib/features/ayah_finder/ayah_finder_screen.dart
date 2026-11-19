@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -80,7 +81,7 @@ class _AyahFinderScreenState extends ConsumerState<AyahFinderScreen> {
                   const SizedBox(height: 18),
                   _SourceButton(
                     key: const Key('ayahReciteTile'),
-                    icon: Icons.mic_rounded,
+                    icon: PhosphorIconsRegular.microphone,
                     title: 'Okuyarak Bul',
                     subtitle: 'Ayeti sesli oku, hangi ayet olduğunu bulalım',
                     onTap: () => Navigator.of(context).push(
@@ -90,14 +91,14 @@ class _AyahFinderScreenState extends ConsumerState<AyahFinderScreen> {
                   const SizedBox(height: 12),
                   _SourceButton(
                     key: const Key('ayahVideoTile'),
-                    icon: Icons.movie_filter_rounded,
+                    icon: PhosphorIconsRegular.filmStrip,
                     title: 'Videodan Meal',
                     subtitle: 'Tilavet videosundaki ayetleri Meal Düzenle ile bul',
                     onTap: () => context.push('/meal-edit'),
                   ),
                   const SizedBox(height: 12),
                   _SourceButton(
-                    icon: Icons.image_search_rounded,
+                    icon: PhosphorIconsRegular.scan,
                     title: 'Galeriden Seç',
                     subtitle: 'Ekran görüntüsü / görsel',
                     onTap: notifier.fromGallery,
@@ -182,7 +183,7 @@ class _SourceButton extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
         ],
       ),
     );
@@ -199,7 +200,7 @@ class _ResultView extends StatelessWidget {
       case AyahFinderStatus.matched:
         if (result.matches.isEmpty) {
           return const EmptyState(
-            icon: Icons.search_off_rounded,
+            icon: PhosphorIconsRegular.magnifyingGlassMinus,
             message: 'Bir ayet tanındı ama içeriği getirilemedi. Tekrar dene.',
           );
         }
@@ -219,7 +220,7 @@ class _ResultView extends StatelessWidget {
         );
       case AyahFinderStatus.notFound:
         return const EmptyState(
-          icon: Icons.search_off_rounded,
+          icon: PhosphorIconsRegular.magnifyingGlassMinus,
           message: 'Tanıyabildiğimiz bir ayet bulunamadı.\n'
               'Görselde ayetin net göründüğünden emin olup tekrar dene.',
         );
@@ -248,20 +249,61 @@ class AyahMatchCard extends ConsumerWidget {
                 child: Text(match.reference,
                     style: AppTypography.body(size: 16, weight: FontWeight.w600, color: AppColors.goldInk)),
               ),
-              GoldChip(label: '%${(match.confidence * 100).round()} eşleşme'),
+              // Bilgi rozeti — tıklanabilir chip gibi görünmesin.
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.goldFaint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '%${(match.confidence * 100).round()} eşleşme',
+                  style: AppTypography.body(
+                    size: 12,
+                    weight: FontWeight.w700,
+                    color: AppColors.goldInk,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
-          AyetFrame(arabic: match.arabic),
-          const SizedBox(height: 14),
-          Text(match.meal, style: AppTypography.body(size: 15, color: AppColors.cream)),
+          // İkincil eşleşmeler kompakt: büyük Arapça çerçeve yalnız en olası
+          // sonuçta (`primary`) — aksi hâlde liste ağırlaşıyordu.
+          if (primary)
+            AyetFrame(arabic: match.arabic)
+          else
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: Text(
+                match.arabic,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: arabicStyle(size: 20),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Text(
+            match.meal,
+            maxLines: primary ? null : 3,
+            overflow: primary ? null : TextOverflow.ellipsis,
+            style: AppTypography.body(size: 15, color: AppColors.cream),
+          ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
+          // Tek ana eylem + üç sade ikincil eylem (eskiden 5 eş ağırlıklı
+          // çerçeveli buton 2-3 satıra dağılıyordu; "Videoya Aktar" ile
+          // "Reels'te Paylaş" aynı stüdyo akışını açıyordu).
+          FilledButton.icon(
+            key: const Key('ayahReelsButton'),
+            onPressed: () => _openStudio(context),
+            icon: const Icon(PhosphorIconsRegular.filmSlate),
+            label: const Text("Stüdyoda Paylaş"),
+          ),
+          const SizedBox(height: 6),
+          Row(
             children: [
               _ActionButton(
-                icon: Icons.bookmark_add_rounded,
+                icon: PhosphorIconsRegular.bookmarkSimple,
                 label: 'Kaydet',
                 onTap: () async {
                   await ref.read(collectionsRepositoryProvider).add(
@@ -277,7 +319,7 @@ class AyahMatchCard extends ConsumerWidget {
                 },
               ),
               _ActionButton(
-                icon: Icons.ios_share_rounded,
+                icon: PhosphorIconsRegular.export,
                 label: 'Paylaş',
                 onTap: () => ref.read(shareServiceProvider).shareText(
                       '${match.arabic}\n\n${match.meal}\n\n— ${match.reference}',
@@ -285,21 +327,9 @@ class AyahMatchCard extends ConsumerWidget {
                     ),
               ),
               _ActionButton(
-                icon: Icons.menu_book_rounded,
+                icon: PhosphorIconsRegular.bookOpen,
                 label: 'Okuyucuda Aç',
                 onTap: () => _openInReader(context, ref),
-              ),
-              _ActionButton(
-                key: const Key('ayahStudioButton'),
-                icon: Icons.movie_creation_rounded,
-                label: 'Videoya Aktar',
-                onTap: () => _openStudio(context),
-              ),
-              _ActionButton(
-                key: const Key('ayahReelsButton'),
-                icon: Icons.auto_awesome_motion_rounded,
-                label: "Reels'te Paylaş",
-                onTap: () => _openStudio(context),
               ),
             ],
           ),
@@ -345,7 +375,6 @@ class AyahMatchCard extends ConsumerWidget {
 
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
-    super.key,
     required this.icon,
     required this.label,
     required this.onTap,
@@ -354,13 +383,33 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// Sade ikincil eylem: ikon + altında küçük etiket (≥48 px dokunma alanı).
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18, color: AppColors.goldInk),
-      label: Text(label, style: AppTypography.body(size: 13.5, color: AppColors.cream)),
-      style: OutlinedButton.styleFrom(side: BorderSide(color: AppColors.line)),
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.smAll,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: AppColors.goldInk),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(size: 12, color: AppColors.cream2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -386,7 +435,7 @@ class _ErrorView extends StatelessWidget {
     }
     final (icon, message) = known ??
         (
-          Icons.help_outline_rounded,
+          PhosphorIconsRegular.question,
           'Beklenmedik bir hata oluştu. Tekrar dene; sorun sürerse '
               'uygulamayı kapatıp yeniden açmayı dene.'
         );

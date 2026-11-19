@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local/app_database.dart';
@@ -16,73 +17,133 @@ class ProgressScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final svc = ref.watch(statsServiceProvider);
-    final theme = Theme.of(context);
 
+    // Tek Material AppBar'lı ekrandı → diğer detay sayfaları gibi AppHeader.
     return Scaffold(
-      appBar: AppBar(title: const Text('Kur\'an İstatistiklerim')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          // Ömür boyu istatistikler
-          FutureBuilder<Map<String, int>>(
-            future: svc.getLifetimeStats(),
-            builder: (ctx, snap) {
-              final stats = snap.data ?? {};
-              return Row(children: [
-                _StatCard('Sure', '${stats['surahCount'] ?? 0}', Icons.menu_book_rounded),
-                const SizedBox(width: 8),
-                _StatCard('Ayet', '${stats['ayahCount'] ?? 0}', Icons.format_list_numbered_rounded),
-                const SizedBox(width: 8),
-                _StatCard('Dakika', '${stats['minutes'] ?? 0}', Icons.timer_rounded),
-              ]);
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Haftalık çubuk grafik
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Son 7 Gün', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 12),
-                FutureBuilder<List<int>>(
-                  future: svc.getWeeklyAyahCounts(),
-                  builder: (ctx, snap) {
-                    final data = snap.data ?? List.filled(7, 0);
-                    final max = data.isEmpty ? 1 : (data.reduce((a, b) => a > b ? a : b)).clamp(1, 999);
-                    final days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-                    final today = DateTime.now().weekday; // 1=Pzt
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: List.generate(7, (i) {
-                        final dayIdx = (today - 6 + i - 1 + 7) % 7;
-                        final val = data[i];
-                        return Expanded(
-                          child: Column(children: [
-                            Container(
-                              height: (val / max * 80).clamp(2.0, 80.0),
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              decoration: BoxDecoration(
-                                color: i == 6
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.primary.withValues(alpha: 0.4),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppHeader(title: "Kur'an İstatistiklerim"),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                child: Column(
+                  children: [
+                    // Ömür boyu istatistikler
+                    FutureBuilder<Map<String, int>>(
+                      future: svc.getLifetimeStats(),
+                      builder: (ctx, snap) {
+                        final stats = snap.data ?? {};
+                        return Row(
+                          children: [
+                            _StatCard(
+                              'Sure',
+                              '${stats['surahCount'] ?? 0}',
+                              PhosphorIconsRegular.bookOpen,
                             ),
-                            const SizedBox(height: 4),
-                            Text(days[dayIdx], style: const TextStyle(fontSize: 10)),
-                          ]),
+                            const SizedBox(width: 8),
+                            _StatCard(
+                              'Ayet',
+                              '${stats['ayahCount'] ?? 0}',
+                              PhosphorIconsRegular.listNumbers,
+                            ),
+                            const SizedBox(width: 8),
+                            _StatCard(
+                              'Dakika',
+                              '${stats['minutes'] ?? 0}',
+                              PhosphorIconsRegular.timer,
+                            ),
+                          ],
                         );
-                      }),
-                    );
-                  },
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Haftalık çubuk grafik
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Son 7 Gün',
+                            style: AppTypography.display(size: 20),
+                          ),
+                          const SizedBox(height: 12),
+                          FutureBuilder<List<int>>(
+                            future: svc.getWeeklyAyahCounts(),
+                            builder: (ctx, snap) {
+                              final data = snap.data ?? List.filled(7, 0);
+                              final max = data.isEmpty
+                                  ? 1
+                                  : (data.reduce(
+                                      (a, b) => a > b ? a : b,
+                                    )).clamp(1, 999);
+                              final days = [
+                                'Pzt',
+                                'Sal',
+                                'Çar',
+                                'Per',
+                                'Cum',
+                                'Cmt',
+                                'Paz',
+                              ];
+                              final today = DateTime.now().weekday; // 1=Pzt
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: List.generate(7, (i) {
+                                  final dayIdx = (today - 6 + i - 1 + 7) % 7;
+                                  final val = data[i];
+                                  return Expanded(
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          height: (val / max * 80).clamp(
+                                            2.0,
+                                            80.0,
+                                          ),
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: i == 6
+                                                ? AppColors.gold
+                                                : AppColors.goldFaint,
+                                            border: i == 6
+                                                ? null
+                                                : Border.all(
+                                                    color: AppColors.line,
+                                                  ),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          days[dayIdx],
+                                          style: AppTypography.body(
+                                            size: 11,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -98,12 +159,20 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: AppCard(
-        child: Column(children: [
-          Icon(icon, size: 28),
-          const SizedBox(height: 4),
-          Text(value, style: Theme.of(context).textTheme.headlineSmall),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ]),
+        child: Column(
+          children: [
+            Icon(icon, size: 22, color: AppColors.goldInk),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: AppTypography.display(size: 24, color: AppColors.goldInk),
+            ),
+            Text(
+              label,
+              style: AppTypography.body(size: 12, color: AppColors.muted),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -134,10 +203,19 @@ class MemorizeScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (items) {
-                  final totalAyahs = items.fold<int>(0, (s, m) => s + m.totalAyahs);
-                  final memorized = items.fold<int>(0, (s, m) => s + m.memorizedAyahs);
+                  final totalAyahs = items.fold<int>(
+                    0,
+                    (s, m) => s + m.totalAyahs,
+                  );
+                  final memorized = items.fold<int>(
+                    0,
+                    (s, m) => s + m.memorizedAyahs,
+                  );
                   final pct = totalAyahs == 0 ? 0.0 : memorized / totalAyahs;
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -153,11 +231,19 @@ class MemorizeScreen extends ConsumerWidget {
                                 children: [
                                   CustomPaint(
                                     size: const Size(64, 64),
-                                    painter: CircularProgressPainter(progress: pct, strokeWidth: 7),
+                                    painter: CircularProgressPainter(
+                                      progress: pct,
+                                      strokeWidth: 7,
+                                    ),
                                   ),
-                                  Text('${(pct * 100).round()}%',
-                                      style: AppTypography.body(
-                                          size: 13, weight: FontWeight.w700, color: AppColors.goldInk)),
+                                  Text(
+                                    '${(pct * 100).round()}%',
+                                    style: AppTypography.body(
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      color: AppColors.goldInk,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -166,9 +252,17 @@ class MemorizeScreen extends ConsumerWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Hıfz İlerlemesi', style: AppTypography.display(size: 22)),
-                                  Text('$memorized / $totalAyahs ayet ezberlendi',
-                                      style: AppTypography.body(size: 13, color: AppColors.cream2)),
+                                  Text(
+                                    'Hıfz İlerlemesi',
+                                    style: AppTypography.display(size: 22),
+                                  ),
+                                  Text(
+                                    '$memorized / $totalAyahs ayet ezberlendi',
+                                    style: AppTypography.body(
+                                      size: 13,
+                                      color: AppColors.cream2,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -196,7 +290,9 @@ class _MemoCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(memorizationRepositoryProvider);
-    final pct = item.totalAyahs == 0 ? 0.0 : item.memorizedAyahs / item.totalAyahs;
+    final pct = item.totalAyahs == 0
+        ? 0.0
+        : item.memorizedAyahs / item.totalAyahs;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -206,11 +302,19 @@ class _MemoCard extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(item.surahName,
-                      style: AppTypography.body(size: 16, weight: FontWeight.w600, color: AppColors.cream)),
+                  child: Text(
+                    item.surahName,
+                    style: AppTypography.body(
+                      size: 16,
+                      weight: FontWeight.w600,
+                      color: AppColors.cream,
+                    ),
+                  ),
                 ),
-                Text('${item.memorizedAyahs}/${item.totalAyahs}',
-                    style: AppTypography.body(size: 14, color: AppColors.goldInk)),
+                Text(
+                  '${item.memorizedAyahs}/${item.totalAyahs}',
+                  style: AppTypography.body(size: 14, color: AppColors.goldInk),
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -219,7 +323,7 @@ class _MemoCard extends ConsumerWidget {
               child: LinearProgressIndicator(
                 value: pct,
                 minHeight: 7,
-                backgroundColor: AppColors.emerald850,
+                backgroundColor: AppColors.goldFaint,
                 color: AppColors.goldInk,
               ),
             ),
@@ -228,18 +332,26 @@ class _MemoCard extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.remove_circle_outline_rounded, color: AppColors.goldInk),
+                  tooltip: 'Bir ayet azalt',
+                  icon: Icon(
+                    PhosphorIconsRegular.minusCircle,
+                    color: AppColors.goldInk,
+                  ),
                   onPressed: item.memorizedAyahs <= 0
                       ? null
-                      : () => repo.setMemorized(item.id, item.memorizedAyahs - 1),
+                      : () =>
+                            repo.setMemorized(item.id, item.memorizedAyahs - 1),
                 ),
                 IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.add_circle_outline_rounded, color: AppColors.goldInk),
+                  tooltip: 'Bir ayet artır',
+                  icon: Icon(
+                    PhosphorIconsRegular.plusCircle,
+                    color: AppColors.goldInk,
+                  ),
                   onPressed: item.memorizedAyahs >= item.totalAyahs
                       ? null
-                      : () => repo.setMemorized(item.id, item.memorizedAyahs + 1),
+                      : () =>
+                            repo.setMemorized(item.id, item.memorizedAyahs + 1),
                 ),
               ],
             ),
@@ -268,7 +380,10 @@ class JuzTrackerScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (juz) {
                   final done = juz.where((j) => j.completed).length;
                   return ListView(
@@ -278,11 +393,22 @@ class JuzTrackerScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('OKUMA HARİTASI', style: AppTypography.eyebrow()),
+                            Text(
+                              'OKUMA HARİTASI',
+                              style: AppTypography.eyebrow(),
+                            ),
                             const SizedBox(height: 8),
-                            Text('$done / 30 cüz', style: AppTypography.display(size: 30)),
-                            Text('Tamamlanan cüzleri işaretle, hatmini takip et.',
-                                style: AppTypography.body(size: 13, color: AppColors.cream2)),
+                            Text(
+                              '$done / 30 cüz',
+                              style: AppTypography.display(size: 30),
+                            ),
+                            Text(
+                              'Tamamlanan cüzleri işaretle, hatmini takip et.',
+                              style: AppTypography.body(
+                                size: 13,
+                                color: AppColors.cream2,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -295,23 +421,38 @@ class JuzTrackerScreen extends ConsumerWidget {
                         crossAxisSpacing: 10,
                         children: [
                           for (final j in juz)
-                            InkWell(
-                              borderRadius: AppRadii.smAll,
-                              onTap: () => repo.setCompleted(j.juzNumber, !j.completed),
-                              child: Container(
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: j.completed ? AppColors.gold : Colors.transparent,
-                                  borderRadius: AppRadii.smAll,
-                                  border: Border.all(
-                                    color: j.completed ? AppColors.gold : AppColors.line,
+                            // Renk Material'da, InkWell İÇİNDE → dolu hücrede
+                            // de ripple görünür.
+                            Material(
+                              color: j.completed
+                                  ? AppColors.gold
+                                  : Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadii.smAll,
+                                side: BorderSide(
+                                  color: j.completed
+                                      ? AppColors.gold
+                                      : AppColors.line,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => repo.setCompleted(
+                                  j.juzNumber,
+                                  !j.completed,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '${j.juzNumber}',
+                                    style: AppTypography.body(
+                                      size: 16,
+                                      weight: FontWeight.w700,
+                                      color: j.completed
+                                          ? AppColors.onGold
+                                          : AppColors.cream2,
+                                    ),
                                   ),
                                 ),
-                                child: Text('${j.juzNumber}',
-                                    style: AppTypography.body(
-                                        size: 16,
-                                        weight: FontWeight.w700,
-                                        color: j.completed ? AppColors.onGold : AppColors.cream2)),
                               ),
                             ),
                         ],

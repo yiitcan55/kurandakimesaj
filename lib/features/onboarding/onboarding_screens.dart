@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,21 +50,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 120,
-                height: 120,
+                width: 92,
+                height: 92,
                 decoration: BoxDecoration(
                   borderRadius: AppRadii.lgAll,
-                  border: Border.all(color: AppColors.gold, width: 1.5),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [AppColors.emerald700, AppColors.emerald950],
-                  ),
+                  color: AppColors.goldFaint,
+                  border: Border.all(color: AppColors.line),
+                  boxShadow: AppColors.cardShadow,
                 ),
                 alignment: Alignment.center,
                 child: Directionality(
                   textDirection: TextDirection.rtl,
-                  child: Text('إقرأ', style: arabicStyle(size: 44)),
+                  child: Text('إقرأ', style: arabicStyle(size: 34)),
                 ),
               )
                   .animate()
@@ -285,7 +283,7 @@ class _MealStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _StepShell(
-      eyebrow: 'Adım 1 / 3',
+      eyebrow: 'Adım 1 / 4',
       title: 'Meal tercihin',
       child: ListView(
         children: [
@@ -298,12 +296,14 @@ class _MealStep extends StatelessWidget {
                   children: [
                     Icon(
                       selected == m
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_off,
+                          ? PhosphorIconsFill.radioButton
+                          : PhosphorIconsRegular.circle,
                       color: AppColors.goldInk,
                     ),
                     const SizedBox(width: 14),
-                    Text(m.label, style: AppTypography.body(size: 16, color: AppColors.cream)),
+                    Expanded(
+                      child: Text(m.label, style: AppTypography.body(size: 16, color: AppColors.cream)),
+                    ),
                   ],
                 ),
               ),
@@ -322,7 +322,7 @@ class _InterestStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _StepShell(
-      eyebrow: 'Adım 2 / 3',
+      eyebrow: 'Adım 2 / 4',
       title: 'İlgi alanların',
       child: Wrap(
         spacing: 10,
@@ -348,7 +348,7 @@ class _NotificationStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _StepShell(
-      eyebrow: 'Adım 3 / 3',
+      eyebrow: 'Adım 3 / 4',
       title: 'Bildirimler',
       child: Column(
         children: [
@@ -364,9 +364,12 @@ class _NotificationStep extends StatelessWidget {
                   style: AppTypography.body(size: 14, color: AppColors.muted),
                 ),
                 const SizedBox(height: 16),
-                FilledButton.tonal(
+                OutlinedButton.icon(
                   onPressed: granted ? null : onRequest,
-                  child: Text(granted ? 'İzin verildi ✓' : 'Bildirimlere izin ver'),
+                  icon: Icon(granted
+                      ? PhosphorIconsFill.checkCircle
+                      : PhosphorIconsRegular.bellRinging),
+                  label: Text(granted ? 'İzin verildi' : 'Bildirimlere izin ver'),
                 ),
               ],
             ),
@@ -421,7 +424,7 @@ class _AhaStep extends StatelessWidget {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onCreate,
-            icon: const Icon(Icons.movie_creation_rounded, size: 18),
+            icon: const Icon(PhosphorIconsRegular.filmSlate, size: 18),
             label: const Text('İlk videonu oluştur'),
           ),
           const SizedBox(height: 8),

@@ -170,7 +170,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Bildir'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.flag_outlined));
+        await tester.tap(find.byTooltip('Bu içeriği bildir'));
         // NOT: `pumpAndSettle()` burada YETERSİZ — reel sayfasındaki sürekli
         // dönen arka plan animasyonu (Ken Burns / mute ikonu) `pumpAndSettle`ın
         // "artık bekleyen kare yok" sinyalini yanlış okumasına yol açıyor ve
@@ -264,7 +264,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Engelle'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.person_off_outlined));
+        await tester.tap(find.byTooltip('Kullanıcıyı engelle'));
         // Bkz. yukarıdaki "Bildir" testindeki `pumpAndSettle` notu.
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));

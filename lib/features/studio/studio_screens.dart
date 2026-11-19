@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -407,9 +408,9 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         color: Colors.black,
         child: Center(
           child: Icon(
-            Icons.videocam_rounded,
-            size: 44,
-            color: AppColors.gold,
+            PhosphorIconsRegular.videoCamera,
+            size: 40,
+            color: AppColors.leafOnMedia,
             semanticLabel: 'Seçili video arka planı',
           ),
         ),
@@ -433,7 +434,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         ? Text(
             'Metin buraya gelecek…',
             textAlign: TextAlign.center,
-            style: AppTypography.body(size: _fontSize, color: AppColors.muted),
+            style: AppTypography.body(size: _fontSize, color: AppColors.onMediaMuted),
           )
         : Text(
             _overlayText,
@@ -477,7 +478,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
             DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: AppRadii.lgAll,
-                border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+                border: Border.all(color: AppColors.leafOnMedia.withValues(alpha: 0.35)),
               ),
             ),
             // Metin katmanı — Arapça varsa üstte, RTL + Amiri Quran
@@ -594,12 +595,12 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                         ButtonSegment(
                           value: true,
                           label: Text('Story (9:16)'),
-                          icon: Icon(Icons.crop_portrait_rounded, size: 16),
+                          icon: Icon(PhosphorIconsRegular.rectangle, size: 16),
                         ),
                         ButtonSegment(
                           value: false,
                           label: Text('Kare (1:1)'),
-                          icon: Icon(Icons.crop_square_rounded, size: 16),
+                          icon: Icon(PhosphorIconsRegular.square, size: 16),
                         ),
                       ],
                       selected: {_storyMode},
@@ -625,7 +626,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                         // görünmez kalıp kaydırmadan bulunamazlardı.
                         _MediaPickButton(
                           key: const Key('studio_pick_image'),
-                          icon: Icons.image_rounded,
+                          icon: PhosphorIconsRegular.image,
                           tooltip: 'Galeriden görsel seç',
                           selected: _bgFile != null && !_bgIsVideo,
                           onTap: _pickImage,
@@ -634,7 +635,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                         // Video arka plan: oynatıcı üstüne ayet metnini çizer.
                         _MediaPickButton(
                           key: const Key('studio_pick_video'),
-                          icon: Icons.videocam_rounded,
+                          icon: PhosphorIconsRegular.videoCamera,
                           tooltip: 'Galeriden video seç',
                           selected: _bgIsVideo,
                           onTap: _pickVideo,
@@ -751,10 +752,10 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                       ),
                       const SizedBox(width: 12),
                       _ColorCircle(
-                        color: const Color(0xFFD4AF37),
-                        selected: _textColor == const Color(0xFFD4AF37),
-                        onTap: () => setState(() => _textColor = const Color(0xFFD4AF37)),
-                        label: 'Altın',
+                        color: AppColors.leafOnMedia,
+                        selected: _textColor == AppColors.leafOnMedia,
+                        onTap: () => setState(() => _textColor = AppColors.leafOnMedia),
+                        label: 'Yeşil',
                       ),
                       const SizedBox(width: 12),
                       _ColorCircle(
@@ -782,7 +783,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                       Expanded(
                         child: _PositionButton(
                           label: 'Üst',
-                          icon: Icons.vertical_align_top_rounded,
+                          icon: PhosphorIconsRegular.alignTop,
                           selected: _textPosition == _TextPosition.top,
                           onTap: () => setState(() => _textPosition = _TextPosition.top),
                         ),
@@ -791,7 +792,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                       Expanded(
                         child: _PositionButton(
                           label: 'Orta',
-                          icon: Icons.vertical_align_center_rounded,
+                          icon: PhosphorIconsRegular.alignCenterVertical,
                           selected: _textPosition == _TextPosition.center,
                           onTap: () => setState(() => _textPosition = _TextPosition.center),
                         ),
@@ -800,7 +801,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                       Expanded(
                         child: _PositionButton(
                           label: 'Alt',
-                          icon: Icons.vertical_align_bottom_rounded,
+                          icon: PhosphorIconsRegular.alignBottom,
                           selected: _textPosition == _TextPosition.bottom,
                           onTap: () => setState(() => _textPosition = _TextPosition.bottom),
                         ),
@@ -840,7 +841,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.publish_rounded, size: 18),
+                        : const Icon(PhosphorIconsRegular.uploadSimple, size: 18),
                     label: const Text("Reels'e Yayınla"),
                   ),
                   const SizedBox(height: 8),
@@ -870,14 +871,14 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       key: const Key('studio_advanced_edit'),
-                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      icon: const Icon(PhosphorIconsRegular.slidersHorizontal, size: 18),
                       label: const Text('Gelişmiş Düzenle'),
                       onPressed: _exporting || _publishing ? null : _openEditor,
                     ),
                     if (_editedBytes != null)
                       TextButton.icon(
                         key: const Key('studio_revert_edit'),
-                        icon: const Icon(Icons.undo_rounded, size: 18),
+                        icon: const Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 18),
                         label: const Text('Düzenlemeyi geri al'),
                         // Kullanıcı kapana kısılmasın: düzenleme sonrası marka
                         // kartına dönebilmeli.
@@ -897,16 +898,9 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.download_rounded, size: 18),
+                          : const Icon(PhosphorIconsRegular.downloadSimple, size: 18),
                       label: const Text('PNG Kaydet'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.goldInk,
-                        side: BorderSide(color: AppColors.line),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: AppRadii.smAll,
-                        ),
-                      ),
+
                     ),
                   ],
                 ],
@@ -948,7 +942,7 @@ class _MediaPickButton extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.gold.withValues(alpha: 0.2)
+                ? AppColors.goldFaint
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
@@ -993,7 +987,7 @@ class _ColorCircle extends StatelessWidget {
           color: color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? AppColors.gold : AppColors.line,
+            color: selected ? AppColors.gold : AppColors.muted2, // line: beyaz/krem daireler beyaz sayfada kayboluyordu
             width: selected ? 2.5 : 1,
           ),
           boxShadow: selected
@@ -1026,7 +1020,7 @@ class _PositionButton extends StatelessWidget {
         duration: AppDurations.fast,
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.gold.withValues(alpha: 0.18) : Colors.transparent,
+          color: selected ? AppColors.goldFaint : Colors.transparent,
           borderRadius: AppRadii.smAll,
           border: Border.all(
             color: selected ? AppColors.gold : AppColors.line,

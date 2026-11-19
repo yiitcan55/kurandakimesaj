@@ -1,4 +1,5 @@
-﻿import 'dart:io';
+import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../data/backend_repositories.dart';
@@ -132,7 +134,7 @@ class _ModerationMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<_ModerationAction>(
       tooltip: 'İçerik seçenekleri',
-      icon: Icon(Icons.more_vert_rounded, color: AppColors.muted),
+      icon: Icon(PhosphorIconsRegular.dotsThreeVertical, color: AppColors.muted),
       onSelected: (action) {
         switch (action) {
           case _ModerationAction.report:
@@ -148,7 +150,7 @@ class _ModerationMenuButton extends StatelessWidget {
           const PopupMenuItem(
             value: _ModerationAction.report,
             child: ListTile(
-              leading: Icon(Icons.flag_outlined),
+              leading: Icon(PhosphorIconsRegular.flag),
               title: Text('Bildir'),
               contentPadding: EdgeInsets.zero,
             ),
@@ -157,7 +159,7 @@ class _ModerationMenuButton extends StatelessWidget {
           const PopupMenuItem(
             value: _ModerationAction.block,
             child: ListTile(
-              leading: Icon(Icons.person_off_outlined),
+              leading: Icon(PhosphorIconsRegular.userMinus),
               title: Text('Kullanıcıyı engelle'),
               contentPadding: EdgeInsets.zero,
             ),
@@ -166,7 +168,7 @@ class _ModerationMenuButton extends StatelessWidget {
           const PopupMenuItem(
             value: _ModerationAction.delete,
             child: ListTile(
-              leading: Icon(Icons.delete_outline_rounded),
+              leading: Icon(PhosphorIconsRegular.trash),
               title: Text('Sil'),
               contentPadding: EdgeInsets.zero,
             ),
@@ -208,32 +210,21 @@ class FeedScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final supabaseReady = ref.watch(supabaseGatewayProvider).isAvailable;
-    final isSignedIn = ref.watch(isSignedInProvider);
+    // Reel paylaşımı alt menünün ortak "+" sheet'inde (`showCreateSheet`);
+    // burada ayrı FAB yok — sağ aksiyon rayıyla çakışıyordu.
     return Scaffold(
       // Reels tam ekran akar; zemin videonun letterbox rengiyle aynı olsun.
       // `onGold` DEĞİL: o rol "altın yüzey üstündeki metin"dir, yüzey değil.
       backgroundColor: AppColors.mediaLetterbox,
-      floatingActionButton: isSignedIn
-          ? FloatingActionButton(
-              key: const Key('feed_create_fab'),
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: AppColors.emerald850,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-                ),
-                builder: (_) => const CreatePostSheet(),
-              ),
-              backgroundColor: AppColors.gold,
-              foregroundColor: AppColors.onGold,
-              tooltip: 'Reel paylaş',
-              child: const Icon(Icons.add_rounded),
-            )
-          : null,
       body: Stack(
         children: [
           const Positioned.fill(child: _ReelsView()),
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: IgnorePointer(child: SafeArea(child: _ReelsTitle())),
+          ),
           // Başlık şeridi yok (reels tam kanar); yalnız dürüst çevrimdışı işareti.
           // Positioned ŞART: aksi halde Stack'in tek konumsuz çocuğu olur ve
           // Stack 38×34'e büzülüp Reels'i görünmez kılar.
@@ -248,7 +239,7 @@ class FeedScreen extends ConsumerWidget {
                     message:
                         'Canlı topluluk akışı için Supabase bağlantısı gerekli',
                     child: Icon(
-                      Icons.cloud_off_rounded,
+                      PhosphorIconsRegular.cloudSlash,
                       color: Colors.white70,
                       size: 20,
                       semanticLabel: 'Çevrimdışı: canlı akış kullanılamıyor',
@@ -257,6 +248,62 @@ class FeedScreen extends ConsumerWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reels üst başlığı: uygulama adı + ince süs çizgisi (video üstünde, sabit
+/// açık renk + gölge — zemin her zaman medya).
+class _ReelsTitle extends StatelessWidget {
+  const _ReelsTitle();
+
+  static const _shadow = [Shadow(color: Color(0x99000000), blurRadius: 10)];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(Alignment from) => Container(
+      width: 56,
+      height: 1.2,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: from,
+          end: -from,
+          colors: const [Color(0x00F3EADB), AppColors.onMedia],
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            "Kur'an'da ki Mesaj",
+            style: AppTypography.display(
+              size: 24,
+              weight: FontWeight.w700,
+              color: AppColors.onMedia,
+            ).copyWith(shadows: _shadow),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              line(Alignment.centerLeft),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(
+                  PhosphorIconsRegular.sparkle,
+                  size: 11,
+                  color: AppColors.onMedia,
+                  shadows: _shadow,
+                ),
+              ),
+              line(Alignment.centerRight),
+            ],
+          ),
         ],
       ),
     );
@@ -284,6 +331,7 @@ class _Reel {
     this.authorId,
     this.authorInitial,
     this.likeCount,
+    this.commentCount,
     this.liked = false,
     this.canModerate = false,
     this.isOwn = false,
@@ -315,6 +363,7 @@ class _Reel {
   final String? authorId; // bulut
   final String? authorInitial; // bulut
   final int? likeCount; // bulut: gerçek sayı; küratörlükte null
+  final int? commentCount; // bulut: gerçek sayı; küratörlükte null
   final bool liked;
 
   /// Başkasının içeriği mi? (Bildir/Engelle yalnız burada anlamlı.)
@@ -357,7 +406,7 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
       return async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) =>
-            EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+            EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
         data: (posts) {
           if (posts.isEmpty) return const _ReelsEmpty();
           final myId = ref
@@ -388,6 +437,7 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
                       ? p.authorName.characters.first
                       : '?',
                   likeCount: p.likeCount,
+                  commentCount: p.commentCount,
                   liked: _optimistic[p.id] ?? p.likedByMe,
                   canModerate: p.authorId != myId,
                   isOwn: myId != null && p.authorId == myId,
@@ -423,7 +473,7 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
     return async.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) =>
-          EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+          EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
       data: (items) {
         if (items.isEmpty) return const _ReelsEmpty();
         final reels = <_Reel>[
@@ -491,10 +541,6 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.emerald850,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
       builder: (_) => CommentsSheet(postId: reel.id),
     );
   }
@@ -505,12 +551,12 @@ class _ReelsEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EmptyState(
-      icon: Icons.movie_creation_outlined,
+      icon: PhosphorIconsRegular.filmSlate,
       message: 'Henüz reel yok.\nStüdyoda ilk ayet görselini üreterek başla.',
       action: FilledButton.icon(
         key: const Key('reels_empty_studio_cta'),
         onPressed: () => context.push('/studio'),
-        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+        icon: const Icon(PhosphorIconsRegular.sparkle, size: 18),
         label: const Text('Stüdyoyu aç'),
       ),
     );
@@ -649,6 +695,8 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
   bool _userPaused = false;
   bool _disposed = false;
   bool _showHeart = false; // çift dokun beğeni kalp animasyonu
+  bool _saved = false; // bu oturumda koleksiyona kaydedildi mi (efemer)
+  bool _immersive = false; // tam ekran: yalnız video + ilerleme çubuğu
 
   bool get _hasVideo =>
       widget.reel.videoUrl != null && widget.reel.videoUrl!.isNotEmpty;
@@ -746,9 +794,12 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
       audio.pause();
       return;
     }
-    audio.playUrl(url, title: widget.reel.reference.isEmpty
-        ? 'Reels müziği'
-        : widget.reel.reference);
+    audio.playUrl(
+      url,
+      title: widget.reel.reference.isEmpty
+          ? 'Reels müziği'
+          : widget.reel.reference,
+    );
   }
 
   @override
@@ -804,6 +855,26 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     });
   }
 
+  /// Kaydet → ayeti Koleksiyonlar'a ekler (Günün Ayeti / Ayet Bul ile aynı
+  /// depo). Hata yutulmaz: kullanıcı neden kaydedilmediğini görür.
+  Future<void> _save() async {
+    if (_saved) return;
+    final reel = widget.reel;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(collectionsRepositoryProvider)
+          .add(reference: reel.reference, arabic: reel.arabic, meal: reel.meal);
+      if (!mounted) return;
+      setState(() => _saved = true);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Koleksiyonlarına kaydedildi.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Kaydedilemedi: $e')));
+    }
+  }
+
   /// Çift dokun → beğen + ortada kalp animasyonu (Instagram imza hareketi).
   void _onDoubleTap() {
     widget.onLike?.call();
@@ -833,30 +904,14 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
         children: [
           // Arka plan: gerçek video (hazır) veya şablon kompozisyonu.
           RepaintBoundary(child: _background()),
-          // Okunurluk için alt scrim.
+          // Okunurluk için üst + alt scrim (tam ekranda da kalır: ilerleme
+          // çubuğu ve süre okunmalı).
           const _BottomScrim(),
-          // İlerleme çubuğu (yalnız gerçek video oynatılırken).
-          if (_hasVideo && _initialized && _video != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: VideoProgressIndicator(
-                _video!,
-                allowScrubbing: false,
-                padding: EdgeInsets.zero,
-                colors: const VideoProgressColors(
-                  playedColor: AppColors.gold,
-                  bufferedColor: Color(0x33FFFFFF),
-                  backgroundColor: Color(0x22FFFFFF),
-                ),
-              ),
-            ),
           // Çift dokun beğeni kalbi.
           if (_showHeart)
             const Center(
                   child: Icon(
-                    Icons.favorite_rounded,
+                    PhosphorIconsFill.heart,
                     size: 110,
                     color: Colors.white,
                   ),
@@ -880,13 +935,23 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
             onReport: widget.onReport,
             onBlock: widget.onBlock,
             onDelete: widget.onDelete,
-            onOpenReference:
-                _parseReference(reel.reference) == null ? null : _openReference,
+            onOpenReference: _parseReference(reel.reference) == null
+                ? null
+                : _openReference,
             muted: muted,
             onToggleMute: () => ref.read(reelsMutedProvider.notifier).toggle(),
+            // Kaydet yalnız künyesi olan reel'de anlamlı (koleksiyon kaydı künyeli).
+            onSave: reel.reference.isEmpty ? null : _save,
+            saved: _saved,
+            video: _hasVideo && _initialized ? _video : null,
+            immersive: _immersive,
+            onToggleImmersive: () => setState(() => _immersive = !_immersive),
             showPlayIcon: _hasVideo && _initialized && _userPaused,
             subtitle:
-                reel.mealCues.isNotEmpty && _hasVideo && _initialized && _video != null
+                reel.mealCues.isNotEmpty &&
+                    _hasVideo &&
+                    _initialized &&
+                    _video != null
                 ? ReelSubtitle(
                     position: _video!,
                     cues: reel.mealCues,
@@ -901,16 +966,7 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
 
   Widget _background() {
     if (_hasVideo && _initialized && _video != null) {
-      return ColoredBox(
-        // Dikey videonun yanındaki boşluğu dolduran letterbox — yüzey rolü.
-        color: AppColors.mediaLetterbox,
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: _video!.value.aspectRatio,
-            child: VideoPlayer(_video!),
-          ),
-        ),
-      );
+      return _VideoFill(video: _video!);
     }
     final poster = _poster;
     if (poster != null) {
@@ -925,6 +981,98 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
       reel: widget.reel,
       // videoUrl var ama henüz initialize değilse → "yükleniyor".
       loading: _hasVideo && !_initialized,
+    );
+  }
+}
+
+/// Reel videosu: ekran HER ZAMAN dolu, video hiç kırpılmaz.
+///
+/// Arkada aynı videonun ekranı kaplayan (cover) bulanık kopyası; önde video
+/// genişliğe sığdırılmış hâlde. Video ekranın [shortFraction]'ından uzunsa
+/// ÜSTE yaslanır (alttaki boşlukta bulanık kopya görünür); daha kısaysa
+/// (yatay video) ORTALANIR, üstte ve altta bulanık kopya kalır. Aynı
+/// controller iki `VideoPlayer`a verilir — ikisi aynı dokuyu (texture)
+/// gösterir, ikinci bir decoder AÇILMAZ.
+@visibleForTesting
+class VideoFillLayout {
+  const VideoFillLayout._();
+
+  /// Genişliğe sığan yükseklik ekranın bu kesrinden kısaysa ortalanır.
+  static const double shortFraction = 0.6;
+
+  static Alignment alignmentFor({
+    required double aspectRatio,
+    required Size screen,
+  }) {
+    final fittedHeight = screen.width / aspectRatio;
+    return fittedHeight < screen.height * shortFraction
+        ? Alignment.center
+        : Alignment.topCenter;
+  }
+}
+
+class _VideoFill extends StatelessWidget {
+  const _VideoFill({required this.video});
+  final VideoPlayerController video;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = video.value;
+    final ar = value.aspectRatio;
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
+        fit: StackFit.expand,
+        children: [
+          // Bulanık dolgu: ekranı kaplar (kırpılabilir, yalnız zemin).
+          ColoredBox(
+            color: AppColors.mediaLetterbox,
+            child: ClipRect(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: value.size.width,
+                    height: value.size.height,
+                    child: VideoPlayer(video),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Bulanığı çok hafif karart: asıl video ayrışsın ama bulanık kopya
+          // GÖRÜNÜR kalsın (0x40 + koyu scrim onu yeşil bir düz alana
+          // çeviriyordu).
+          const ColoredBox(color: Color(0x1A000000)),
+          Align(
+            alignment: VideoFillLayout.alignmentFor(
+              aspectRatio: ar,
+              screen: box.biggest,
+            ),
+            // Alt ve üst kenar ~48 px'te bulanık kopyaya yumuşakça erir;
+            // keskin bir "kesim" çizgisi kalmaz.
+            child: AspectRatio(
+              aspectRatio: ar,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, 48 / rect.height, 1 - 48 / rect.height, 1],
+                  colors: const [
+                    Color(0x00FFFFFF),
+                    Color(0xFFFFFFFF),
+                    Color(0xFFFFFFFF),
+                    Color(0x00FFFFFF),
+                  ],
+                ).createShader(rect),
+                child: VideoPlayer(video),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -988,7 +1136,10 @@ class _ReelCaptionState extends State<ReelCaption> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTypography.body(size: 14.5, color: AppColors.onMedia);
+    final style = AppTypography.body(
+      size: 14.5,
+      color: AppColors.onMedia,
+    ).copyWith(shadows: kReelTextShadow);
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
@@ -1072,7 +1223,7 @@ class _ReelComposition extends StatelessWidget {
               child: Text(
                 reel.arabic,
                 textAlign: TextAlign.center,
-                style: arabicStyle(size: 30, color: AppColors.gold),
+                style: arabicStyle(size: 30, color: AppColors.leafOnMedia),
               ),
             ),
           if (reel.meal.isNotEmpty) ...[
@@ -1093,7 +1244,7 @@ class _ReelComposition extends StatelessWidget {
           if (loading) ...[
             const SizedBox(height: 22),
             const _ReelBadge(
-              icon: Icons.hourglass_top_rounded,
+              icon: PhosphorIconsRegular.hourglassHigh,
               label: 'Yükleniyor',
             ),
           ],
@@ -1158,13 +1309,24 @@ class _BottomScrim extends StatelessWidget {
   const _BottomScrim();
   @override
   Widget build(BuildContext context) {
+    // Üstte başlık için hafif karartma, altta zümrüt tonlu derin geçiş
+    // (premium tasarım: yazı + aksiyonlar yeşil bir sisin içinden okunur).
     return const IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.center,
-            colors: [Color(0xCC08201A), Color(0x0008201A)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            // Alt yarı hafif: videonun bulanık kopyası görünür kalsın; metin
+            // okunurluğu için yalnız en alt şerit yoğunlaşır.
+            stops: [0, 0.14, 0.62, 0.88, 1],
+            colors: [
+              Color(0x73000000),
+              Color(0x00000000),
+              Color(0x00000000),
+              Color(0x59000000),
+              Color(0x99000000),
+            ],
           ),
         ),
       ),
@@ -1205,7 +1367,11 @@ class ReelSubtitle extends StatelessWidget {
         alignment: Alignment.bottomLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: box.maxWidth),
-          child: MealSubtitleOverlay(position: position, cues: cues, style: style),
+          child: MealSubtitleOverlay(
+            position: position,
+            cues: cues,
+            style: style,
+          ),
         ),
       ),
     ),
@@ -1244,7 +1410,20 @@ String reelCaptionText({
   required bool hasCues,
 }) => caption.isNotEmpty ? caption : (hasCues ? '' : meal);
 
-/// Reel üstündeki bilgi + aksiyon katmanı (sol-alt + sağ dikey).
+/// Video üstü metin gölgesi: scrim hafif tutulduğu için (alttaki bulanık
+/// kopya görünsün) açık renkli karelerde ad/açıklama okunur kalsın.
+const kReelTextShadow = [
+  Shadow(color: Color(0xB3000000), blurRadius: 8),
+  Shadow(color: Color(0x66000000), blurRadius: 2, offset: Offset(0, 1)),
+];
+
+/// Reel üstündeki bilgi + aksiyon katmanı (sol-alt + sağ dikey + alt ilerleme).
+///
+/// Premium tasarım (2026-11-18): cam (blur) yuvarlak aksiyonlar, yeşil halkalı
+/// avatar + "Takip Et", kitap ikonlu künye çipi, sürüklenebilir yeşil ilerleme
+/// çubuğu + süre + tam ekran. Bildir/Engelle/Sil BİLEREK raydaki etiketli
+/// butonlar olarak kalır ("⋯" menüsüne gömülmez): App Store Guideline 1.2
+/// inceleme notunda böyle beyan edildi.
 class _ReelOverlay extends StatelessWidget {
   const _ReelOverlay({
     required this.reel,
@@ -1255,6 +1434,11 @@ class _ReelOverlay extends StatelessWidget {
     this.onBlock,
     this.onDelete,
     this.onOpenReference,
+    this.onSave,
+    this.saved = false,
+    this.video,
+    this.immersive = false,
+    this.onToggleImmersive,
     this.muted = true,
     this.onToggleMute,
     this.showPlayIcon = false,
@@ -1272,6 +1456,17 @@ class _ReelOverlay extends StatelessWidget {
   /// Ayet künyesine dokunulunca okuyucuyu açar. Künye ayrıştırılamıyorsa null
   /// → chip tıklanamaz görünür (yalnız renkle değil, etkileşimle de ayrışır).
   final VoidCallback? onOpenReference;
+
+  /// Koleksiyona kaydet; null → buton gizli (künyesiz reel).
+  final VoidCallback? onSave;
+  final bool saved;
+
+  /// Hazır video oynatıcısı; null → ilerleme satırı yok (durağan reel).
+  final VideoPlayerController? video;
+
+  /// Tam ekran: aksiyon rayı + bilgi sütunu gizlenir, ilerleme satırı kalır.
+  final bool immersive;
+  final VoidCallback? onToggleImmersive;
   final bool muted;
   final VoidCallback? onToggleMute;
   final bool showPlayIcon;
@@ -1279,10 +1474,10 @@ class _ReelOverlay extends StatelessWidget {
   /// Zaman kodlu altyazı; doluysa sol-alt sütunun ilk çocuğu.
   final Widget? subtitle;
 
-  /// Üst güvenli alan: ses tuşu ve "Onay bekliyor" rozeti durum çubuğunun /
-  /// pil göstergesinin altında kalmasın. `bottom: false` → alt yerleşim aynı.
-  /// Ortadaki duraklatma ikonu SafeArea DIŞINDA: çift-dokun kalbi gibi ekranın
-  /// gerçek ortasında dursun (içeride üst inset/2 kadar aşağı kayardı).
+  /// Güvenli alan: üstte ses tuşu ve "Onay bekliyor" rozeti durum çubuğunun
+  /// altında kalmasın; altta (HomeShell.extendBody) içerik alt menünün
+  /// arkasına düşmesin. Ortadaki duraklatma ikonu SafeArea DIŞINDA: çift-dokun
+  /// kalbi gibi ekranın gerçek ortasında dursun.
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
@@ -1290,12 +1485,12 @@ class _ReelOverlay extends StatelessWidget {
       if (showPlayIcon)
         const Center(
           child: Icon(
-            Icons.play_arrow_rounded,
-            size: 72,
+            PhosphorIconsFill.play,
+            size: 56,
             color: Colors.white70,
           ),
         ),
-      SafeArea(bottom: false, child: _stack(context)),
+      SafeArea(child: _stack(context)),
     ],
   );
 
@@ -1305,6 +1500,9 @@ class _ReelOverlay extends StatelessWidget {
       meal: reel.meal,
       hasCues: reel.mealCues.isNotEmpty,
     );
+    final v = video;
+    // İlerleme satırının kapladığı yer: aksiyonlar ve bilgi sütunu bunun üstünde.
+    final bottomInset = v == null ? 16.0 : 52.0;
     return Stack(
       children: [
         // Sol üst: moderasyon şeffaflığı — bekleyen içerik yalnız yazarına görünür.
@@ -1316,7 +1514,7 @@ class _ReelOverlay extends StatelessWidget {
               message: 'Onay bekliyor — yalnız sana görünür',
               child: _ReelBadge(
                 key: Key('reel_pending_badge'),
-                icon: Icons.hourglass_top_rounded,
+                icon: PhosphorIconsRegular.hourglassHigh,
                 label: 'Onay bekliyor',
                 semanticsLabel:
                     'Bu içerik onay bekliyor, yalnız sana görünür yayında değil',
@@ -1330,158 +1528,417 @@ class _ReelOverlay extends StatelessWidget {
             top: 14,
             child: _MuteButton(muted: muted, onTap: onToggleMute!),
           ),
-        // Sağ dikey aksiyonlar: beğeni + yorum + paylaş.
-        Positioned(
-          right: 14,
-          bottom: 130,
-          child: Column(
-            children: [
-              _ActionButton(
-                icon: reel.liked
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                color: reel.liked ? AppColors.accent : Colors.white,
-                // Bulut: gerçek sayı; küratörlük: sayı yok (dürüstlük).
-                label: reel.likeCount?.toString(),
-                onTap: onLike,
-              ),
-              // Yorum: yalnız gerçek (bulut) gönderilerde; küratörlükte yorumlanamaz.
-              if (onComment != null) ...[
-                const SizedBox(height: 18),
-                _ActionButton(
-                  icon: Icons.mode_comment_outlined,
-                  color: Colors.white,
-                  onTap: onComment,
-                ),
-              ],
-              const SizedBox(height: 18),
-              _ActionButton(
-                icon: Icons.share_rounded,
-                color: AppColors.gold,
-                tooltip: 'Paylaş',
-                onTap: onShare,
-              ),
-              if (onReport != null) ...[
-                const SizedBox(height: 12),
-                _ActionButton(
-                  icon: Icons.flag_outlined,
-                  color: Colors.white,
-                  label: 'Bildir',
-                  tooltip: 'Bu içeriği bildir',
-                  onTap: onReport,
-                ),
-              ],
-              if (onBlock != null) ...[
-                const SizedBox(height: 12),
-                _ActionButton(
-                  icon: Icons.person_off_outlined,
-                  color: Colors.white,
-                  label: 'Engelle',
-                  tooltip: 'Kullanıcıyı engelle',
-                  onTap: onBlock,
-                ),
-              ],
-              // Kendi içeriği → Sil (yıkıcı; onay diyalogu çağıranda).
-              if (onDelete != null) ...[
-                const SizedBox(height: 12),
-                _ActionButton(
-                  key: const Key('reel_delete_action'),
-                  icon: Icons.delete_outline_rounded,
-                  color: Colors.white,
-                  label: 'Sil',
-                  tooltip: 'Bu reel’i sil',
-                  onTap: onDelete,
-                ),
-              ],
-            ],
+        if (!immersive) ...[
+          Positioned(right: 12, bottom: bottomInset + 8, child: _actionRail()),
+          Positioned(
+            left: 16,
+            right: 88,
+            bottom: bottomInset,
+            child: _infoColumn(captionText),
           ),
-        ),
-        // Sol-alt: yazar + meal + referans.
-        Positioned(
-          left: 18,
-          right: 84,
-          bottom: 28,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (subtitle != null) ...[subtitle!, const SizedBox(height: 10)],
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: AppColors.goldFaint,
-                    child: reel.isCuration
-                        ? const Icon(
-                            Icons.auto_awesome_rounded,
-                            color: AppColors.gold,
-                            size: 16,
-                          )
-                        : Text(
-                            reel.authorInitial ?? '?',
-                            style: AppTypography.body(
-                              size: 13,
-                              weight: FontWeight.w700,
-                              color: AppColors.gold,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(width: 9),
-                  Flexible(
-                    child: Text(
-                      reel.isCuration
-                          ? 'Günün Seçkileri'
-                          : (reel.authorName ?? 'Kullanıcı'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.body(
-                        size: 14,
-                        weight: FontWeight.w600,
-                        color: AppColors.onMedia,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (captionText.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                ReelCaption(text: captionText),
-              ],
-              // Bu katmanın TAMAMI daima koyu bir yüzeyin (video / koyu şablon
-              // gradyanı + `_BottomScrim`) üstünde durur, dolayısıyla tema DÖNEN
-              // hiçbir metin rolü kullanılamaz: `cream`/`cream2`/`muted` açık
-              // temada koyulaşıp koyu üstüne koyu yazardı. Yazar adı ve meal
-              // bu yüzden SABİT `onMedia`; künye chip'i ise `selected: true`
-              // ile sabit altın zemin + `onGold` metin kullanır.
-              if (reel.reference.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Semantics(
-                  button: onOpenReference != null,
-                  label: onOpenReference == null
-                      ? reel.reference
-                      : '${reel.reference} — okuyucuda aç',
-                  // ≥44px dokunma hedefi: chip'in kendi yüksekliği ~40, gelen
-                  // minHeight kısıtı Container'a geçer → dokunma alanı da büyür.
-                  // (Araya Align koymak kısıtı gevşetir; bilerek doğrudan sarılı.)
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: GoldChip(
-                      key: const Key('reel_reference_chip'),
-                      label: reel.reference,
-                      selected: true,
-                      onTap: onOpenReference,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+        ],
+        if (v != null)
+          Positioned(
+            left: 16,
+            right: 6,
+            bottom: 4,
+            child: _ReelProgressRow(
+              video: v,
+              immersive: immersive,
+              onToggleImmersive: onToggleImmersive,
+            ),
           ),
-        ),
       ],
+    );
+  }
+
+  Widget _actionRail() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _ActionButton(
+        icon: reel.liked ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
+        color: reel.liked ? const Color(0xFFFF5A6E) : Colors.white,
+        // Bulut: gerçek sayı; küratörlük: sayı yok (dürüstlük).
+        label: reel.likeCount?.toString(),
+        tooltip: reel.liked ? 'Beğeniyi geri al' : 'Beğen',
+        onTap: onLike,
+      ),
+      // Yorum: yalnız gerçek (bulut) gönderilerde; küratörlükte yorumlanamaz.
+      if (onComment != null)
+        _ActionButton(
+          icon: PhosphorIconsRegular.chatCircle,
+          color: Colors.white,
+          label: reel.commentCount?.toString(),
+          tooltip: 'Yorumlar',
+          onTap: onComment,
+        ),
+      _ActionButton(
+        icon: PhosphorIconsFill.shareFat,
+        color: Colors.white,
+        tooltip: 'Paylaş',
+        onTap: onShare,
+      ),
+      if (onSave != null)
+        _ActionButton(
+          key: const Key('reel_save_action'),
+          icon: saved
+              ? PhosphorIconsFill.bookmarkSimple
+              : PhosphorIconsRegular.bookmarkSimple,
+          color: saved ? AppColors.leafOnMedia : Colors.white,
+          tooltip: saved ? 'Kaydedildi' : 'Koleksiyona kaydet',
+          onTap: onSave,
+        ),
+      if (onReport != null)
+        _ActionButton(
+          icon: PhosphorIconsRegular.flag,
+          color: Colors.white,
+          label: 'Bildir',
+          tooltip: 'Bu içeriği bildir',
+          onTap: onReport,
+        ),
+      if (onBlock != null)
+        _ActionButton(
+          icon: PhosphorIconsRegular.userMinus,
+          color: Colors.white,
+          label: 'Engelle',
+          tooltip: 'Kullanıcıyı engelle',
+          onTap: onBlock,
+        ),
+      // Kendi içeriği → Sil (yıkıcı; onay diyalogu çağıranda).
+      if (onDelete != null)
+        _ActionButton(
+          key: const Key('reel_delete_action'),
+          icon: PhosphorIconsRegular.trash,
+          color: Colors.white,
+          label: 'Sil',
+          tooltip: 'Bu reel’i sil',
+          onTap: onDelete,
+        ),
+    ],
+  );
+
+  // Bu katmanın TAMAMI daima koyu bir yüzeyin (video / koyu şablon gradyanı +
+  // `_BottomScrim`) üstünde durur → tema DÖNEN metin rolleri (`cream`/`muted`)
+  // kullanılamaz; sabit `onMedia` / `leafOnMedia` kullanılır.
+  Widget _infoColumn(String captionText) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (subtitle != null) ...[subtitle!, const SizedBox(height: 12)],
+      Row(
+        children: [
+          _ReelAvatar(reel: reel),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              reel.isCuration
+                  ? 'Günün Seçkileri'
+                  : (reel.authorName ?? 'Kullanıcı'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.body(
+                size: 15,
+                weight: FontWeight.w700,
+                color: AppColors.onMedia,
+              ).copyWith(shadows: kReelTextShadow),
+            ),
+          ),
+          // Takip: yalnız başkasının bulut içeriğinde.
+          if (reel.canModerate && reel.authorId != null) ...[
+            const SizedBox(width: 10),
+            _FollowPill(userId: reel.authorId!),
+          ],
+        ],
+      ),
+      if (captionText.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        ReelCaption(text: captionText),
+      ],
+      if (reel.reference.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        _ReferenceChip(reference: reel.reference, onTap: onOpenReference),
+      ],
+    ],
+  );
+}
+
+/// Yazar avatarı: yeşil halka + koyu iç daire (küratörlükte kitap ikonu).
+class _ReelAvatar extends StatelessWidget {
+  const _ReelAvatar({required this.reel});
+  final _Reel reel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      padding: const EdgeInsets.all(2),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppColors.leafGradient,
+      ),
+      child: CircleAvatar(
+        backgroundColor: const Color(0xFF0B2A17),
+        child: reel.isCuration
+            ? const Icon(
+                PhosphorIconsRegular.bookOpen,
+                color: AppColors.leafOnMedia,
+                size: 16,
+              )
+            : Text(
+                reel.authorInitial ?? '?',
+                style: AppTypography.body(
+                  size: 13.5,
+                  weight: FontWeight.w700,
+                  color: AppColors.leafOnMedia,
+                ),
+              ),
+      ),
     );
   }
 }
 
+/// "Takip Et" hap düğmesi. Başlangıç durumu sunucudan okunur (yoksa "Takip
+/// Et" kalır); dokunuş iyimser — `ProfileRepository` hataları zaten yutar,
+/// bu yüzden durum bir sonraki açılışta sunucu gerçeğiyle yeniden kurulur.
+class _FollowPill extends ConsumerStatefulWidget {
+  const _FollowPill({required this.userId});
+  final String userId;
+
+  @override
+  ConsumerState<_FollowPill> createState() => _FollowPillState();
+}
+
+class _FollowPillState extends ConsumerState<_FollowPill> {
+  bool _following = false;
+  bool _busy = false;
+
+  String? get _myId =>
+      ref.read(supabaseGatewayProvider).client?.auth.currentUser?.id;
+
+  @override
+  void initState() {
+    super.initState();
+    final me = _myId;
+    if (me == null) return;
+    ref.read(profileRepositoryProvider).isFollowing(me, widget.userId).then((
+      v,
+    ) {
+      if (mounted) setState(() => _following = v);
+    });
+  }
+
+  Future<void> _toggle() async {
+    if (_busy || _myId == null) return;
+    final next = !_following;
+    setState(() {
+      _busy = true;
+      _following = next;
+    });
+    final repo = ref.read(profileRepositoryProvider);
+    await (next ? repo.follow(widget.userId) : repo.unfollow(widget.userId));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: _following ? 'Takibi bırak' : 'Takip et',
+      excludeSemantics: true,
+      // Görsel hap küçük (≈28 px); dikey dolgu dokunma hedefini 44'e tamamlar.
+      child: GestureDetector(
+        key: const Key('reel_follow_pill'),
+        onTap: _toggle,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: AnimatedContainer(
+            duration: AppDurations.fast,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            decoration: BoxDecoration(
+              color: _following ? const Color(0x33FFFFFF) : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: _following ? Colors.white54 : AppColors.leafOnMedia,
+                width: 1.2,
+              ),
+            ),
+            child: Text(
+              _following ? 'Takipte' : 'Takip Et',
+              style: AppTypography.body(
+                size: 12,
+                weight: FontWeight.w600,
+                color: AppColors.onMedia,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Fâtiha, 2" → "Fâtiha Suresi, 2. Ayet". Ayrıştırılamazsa olduğu gibi.
+@visibleForTesting
+String reelReferenceLabel(String reference) {
+  final m = RegExp(r'^\s*(.+?)\s*,\s*(\d+)\s*$').firstMatch(reference);
+  if (m == null) return reference;
+  return '${m.group(1)} Suresi, ${m.group(2)}. Ayet';
+}
+
+/// Künye çipi: koyu cam hap + kitap ikonu + (dokunulabilirse) ok.
+class _ReferenceChip extends StatelessWidget {
+  const _ReferenceChip({required this.reference, this.onTap});
+  final String reference;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: onTap != null,
+      label: onTap == null ? reference : '$reference — okuyucuda aç',
+      excludeSemantics: true,
+      // Görsel hap 32 px; dış dikey dolgu dokunma hedefini 44'e tamamlar.
+      child: GestureDetector(
+        key: const Key('reel_reference_chip'),
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: DecoratedBox(
+            decoration: const ShapeDecoration(
+              color: Color(0x4D000000),
+              shape: StadiumBorder(side: BorderSide(color: Color(0x26FFFFFF))),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    PhosphorIconsRegular.bookOpen,
+                    size: 15,
+                    color: AppColors.leafOnMedia,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      reelReferenceLabel(reference),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        size: 12.5,
+                        weight: FontWeight.w500,
+                        color: AppColors.onMedia,
+                      ),
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(width: 2),
+                    const Icon(
+                      PhosphorIconsRegular.caretRight,
+                      size: 14,
+                      color: AppColors.onMedia,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "0:24 / 2:58" biçimi (saat varsa "1:02:03").
+@visibleForTesting
+String reelTimeLabel(Duration d) {
+  final s = d.inSeconds % 60;
+  final m = d.inMinutes % 60;
+  final h = d.inHours;
+  final ss = s.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '$m:$ss';
+}
+
+/// Alt satır: sürüklenebilir yeşil ilerleme + süre + tam ekran düğmesi.
+class _ReelProgressRow extends StatelessWidget {
+  const _ReelProgressRow({
+    required this.video,
+    required this.immersive,
+    this.onToggleImmersive,
+  });
+
+  final VideoPlayerController video;
+  final bool immersive;
+  final VoidCallback? onToggleImmersive;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: video,
+      builder: (context, v, _) {
+        final total = v.duration.inMilliseconds;
+        final pos = v.position.inMilliseconds.clamp(0, total);
+        return Row(
+          children: [
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2.5,
+                  activeTrackColor: AppColors.leafOnMedia,
+                  inactiveTrackColor: const Color(0x4DFFFFFF),
+                  thumbColor: Colors.white,
+                  overlayColor: const Color(0x336CCB45),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 5.5,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 16,
+                  ),
+                  trackShape: const RoundedRectSliderTrackShape(),
+                  padding: EdgeInsets.zero,
+                ),
+                child: Slider(
+                  key: const Key('reel_progress_slider'),
+                  value: total == 0 ? 0 : pos / total,
+                  onChanged: total == 0
+                      ? null
+                      : (f) => video.seekTo(
+                          Duration(milliseconds: (f * total).round()),
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '${reelTimeLabel(v.position)} / ${reelTimeLabel(v.duration)}',
+              style: AppTypography.body(
+                size: 13,
+                weight: FontWeight.w500,
+                color: AppColors.onMedia,
+              ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+            IconButton(
+              onPressed: onToggleImmersive,
+              tooltip: immersive ? 'Tam ekrandan çık' : 'Tam ekran',
+              icon: Icon(
+                immersive
+                    ? PhosphorIconsRegular.cornersIn
+                    : PhosphorIconsRegular.cornersOut,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Raydaki minimal aksiyon: 44 px cam (blur) daire + altında küçük etiket.
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     super.key,
@@ -1499,22 +1956,41 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        IconButton(
-          onPressed: onTap,
-          tooltip: tooltip,
-          // ≥44px dokunma hedefi.
-          iconSize: 30,
-          icon: Icon(icon, color: color),
+    final circle = ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Material(
+          color: const Color(0x33000000),
+          shape: const CircleBorder(side: BorderSide(color: Color(0x1AFFFFFF))),
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Icon(icon, color: color, size: 22),
+            ),
+          ),
         ),
-        if (label != null)
+      ),
+    );
+    final button = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tooltip == null ? circle : Tooltip(message: tooltip!, child: circle),
+        if (label != null) ...[
+          const SizedBox(height: 3),
           Text(
             label!,
-            style: AppTypography.body(size: 12, color: Colors.white),
+            maxLines: 1,
+            style: AppTypography.body(
+              size: 11,
+              weight: FontWeight.w600,
+              color: Colors.white,
+            ).copyWith(shadows: kReelTextShadow),
           ),
+        ],
       ],
     );
+    return Padding(padding: const EdgeInsets.only(top: 12), child: button);
   }
 }
 
@@ -1535,7 +2011,7 @@ class _MuteButton extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Icon(
-            muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            muted ? PhosphorIconsRegular.speakerSlash : PhosphorIconsRegular.speakerHigh,
             color: Colors.white,
             size: 22,
           ),
@@ -1632,19 +2108,12 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
         minChildSize: 0.4,
         maxChildSize: 0.92,
         builder: (context, scrollController) {
+          // Tutamak temadan (`showDragHandle`) gelir; burada ikinci kez
+          // çiziliyordu.
           return Column(
             children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Row(
                   children: [
                     Text(
@@ -1668,7 +2137,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                     final comments = snap.data ?? const <Comment>[];
                     if (comments.isEmpty) {
                       return const EmptyState(
-                        icon: Icons.mode_comment_outlined,
+                        icon: PhosphorIconsRegular.chatCircle,
                         message: 'Henüz yorum yok.\nİlk yorumu sen yaz.',
                       );
                     }
@@ -1678,12 +2147,13 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       itemCount: comments.length,
                       itemBuilder: (context, i) {
                         final comment = comments[i];
-                        final isOwn =
-                            myId != null && comment.authorId == myId;
+                        final isOwn = myId != null && comment.authorId == myId;
                         return _CommentTile(
                           comment: comment,
                           // Kendi yorumunda yalnız Sil; başkasında Bildir/Engelle.
-                          onDelete: isOwn ? () => _deleteComment(comment) : null,
+                          onDelete: isOwn
+                              ? () => _deleteComment(comment)
+                              : null,
                           onReport: isOwn
                               ? null
                               : () => _reportContent(
@@ -1732,6 +2202,11 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                               size: 14,
                               color: AppColors.muted,
                             ),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                           ),
                         ),
                       ),
@@ -1748,7 +2223,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                                 ),
                               )
                             : Icon(
-                                Icons.send_rounded,
+                                PhosphorIconsFill.paperPlaneRight,
                                 color: AppColors.goldInk,
                               ),
                       ),
@@ -1921,7 +2396,9 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
     // ileride değişirse kural sessizce kalkmasın (StudioScreen ile aynı kalıp).
     if (!_rightsAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Yayınlamak için telif beyanını onaylayın.')),
+        const SnackBar(
+          content: Text('Yayınlamak için telif beyanını onaylayın.'),
+        ),
       );
       return;
     }
@@ -1974,7 +2451,7 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
       children: [
         const SizedBox(height: 8),
         Icon(
-          Icons.hourglass_top_rounded,
+          PhosphorIconsRegular.hourglassHigh,
           size: 44,
           color: AppColors.goldInk,
           semanticLabel: 'İnceleme bekleniyor',
@@ -1992,24 +2469,9 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
           style: AppTypography.body(size: 13, color: AppColors.muted),
         ),
         const SizedBox(height: 20),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.gold,
-            foregroundColor: AppColors.onGold,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+        FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'Tamam',
-            style: AppTypography.body(
-              size: 16,
-              weight: FontWeight.w600,
-              color: AppColors.onGold,
-            ),
-          ),
+          child: const Text('Tamam'),
         ),
       ],
     );
@@ -2026,7 +2488,7 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
             const Spacer(),
             IconButton(
               tooltip: 'Kapat',
-              icon: Icon(Icons.close_rounded, color: AppColors.muted),
+              icon: Icon(PhosphorIconsRegular.x, color: AppColors.muted),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -2041,9 +2503,6 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
           decoration: InputDecoration(
             hintText: 'Bir şeyler yaz (isteğe bağlı)…',
             hintStyle: AppTypography.body(size: 15, color: AppColors.muted),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: AppColors.emerald900,
           ),
         ),
         const SizedBox(height: 14),
@@ -2055,7 +2514,7 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
             Expanded(
               child: TextButton.icon(
                 key: const Key('create_post_pick_video'),
-                icon: Icon(Icons.videocam_rounded, color: AppColors.goldInk),
+                icon: Icon(PhosphorIconsRegular.videoCamera, color: AppColors.goldInk),
                 label: Text(
                   'Video Seç',
                   style: AppTypography.body(size: 14, color: AppColors.goldInk),
@@ -2067,7 +2526,7 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
               child: TextButton.icon(
                 key: const Key('create_post_open_studio'),
                 icon: Icon(
-                  Icons.auto_awesome_rounded,
+                  PhosphorIconsRegular.sparkle,
                   color: AppColors.goldInk,
                 ),
                 label: Text(
@@ -2084,7 +2543,10 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
             ),
             if (_selectedMedia != null)
               IconButton(
-                icon: Icon(Icons.delete_outline_rounded, color: AppColors.muted),
+                icon: Icon(
+                  PhosphorIconsRegular.trash,
+                  color: AppColors.muted,
+                ),
                 tooltip: 'Seçimi kaldır',
                 onPressed: _uploading ? null : _clearMedia,
               ),
@@ -2096,14 +2558,14 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              height: 200,
+              height: 120,
               width: double.infinity,
-              color: Colors.black,
-              child: const Center(
+              color: AppColors.goldFaint,
+              child: Center(
                 child: Icon(
-                  Icons.videocam_rounded,
-                  color: Colors.white,
-                  size: 48,
+                  PhosphorIconsRegular.videoCamera,
+                  color: AppColors.goldInk,
+                  size: 32,
                   semanticLabel: 'Seçili video',
                 ),
               ),
@@ -2145,7 +2607,8 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
                   behavior: HitTestBehavior.opaque,
                   onTap: _uploading
                       ? null
-                      : () => setState(() => _rightsAccepted = !_rightsAccepted),
+                      : () =>
+                            setState(() => _rightsAccepted = !_rightsAccepted),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
@@ -2176,16 +2639,8 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
 
         const SizedBox(height: 14),
 
-        ElevatedButton(
+        FilledButton(
           key: const Key('create_post_publish'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.gold,
-            foregroundColor: AppColors.onGold,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
           onPressed: _canPublish ? _publish : null,
           child: _uploading
               ? const SizedBox(
@@ -2196,14 +2651,7 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
                     color: AppColors.onGold,
                   ),
                 )
-              : Text(
-                  'Yayınla',
-                  style: AppTypography.body(
-                    size: 16,
-                    weight: FontWeight.w600,
-                    color: AppColors.onGold,
-                  ),
-                ),
+              : const Text('Yayınla'),
         ),
       ],
     );
@@ -2235,9 +2683,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Text('Mesajlar', style: AppTypography.display(size: 30)),
+            // Profilim ile aynı sekme başlığı dili (serif + süs çizgisi).
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: _ProfileTitle(title: 'Mesajlar'),
             ),
             if (!isSignedIn)
               Expanded(
@@ -2246,7 +2695,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.lock_outline_rounded,
+                        PhosphorIconsRegular.lock,
                         size: 48,
                         color: AppColors.muted,
                       ),
@@ -2259,7 +2708,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextButton(
+                      FilledButton(
                         onPressed: () => context.push('/auth'),
                         child: const Text('Giriş Yap'),
                       ),
@@ -2289,7 +2738,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                           // "Mesaj Gönder"), bu yüzden boş durum kullanıcıya
                           // nereden başlayacağını söylüyor.
                           return EmptyState(
-                            icon: Icons.mail_outline_rounded,
+                            icon: PhosphorIconsRegular.envelopeSimple,
                             message:
                                 'Henüz sohbet yok. Bir kullanıcının profilinden '
                                 '"Mesaj Gönder" ile başlatabilirsin.',
@@ -2325,8 +2774,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                                       backgroundColor: AppColors.goldFaint,
                                       child: Icon(
                                         isGroup
-                                            ? Icons.groups_rounded
-                                            : Icons.person_rounded,
+                                            ? PhosphorIconsRegular.usersThree
+                                            : PhosphorIconsRegular.user,
                                         color: AppColors.goldInk,
                                       ),
                                     ),
@@ -2334,6 +2783,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                                     Expanded(
                                       child: Text(
                                         title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: AppTypography.body(
                                           size: 16,
                                           weight: FontWeight.w600,
@@ -2517,7 +2968,6 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final client = ref.watch(supabaseClientProvider);
     final myId = client?.auth.currentUser?.id;
     final isOwnProfile = widget.userId == null || widget.userId == myId;
@@ -2527,16 +2977,22 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     }
     if (_effectiveUserId == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Profil')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             children: [
-              const Text('Profilinizi görmek için giriş yapın'),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => context.go('/auth'),
-                child: const Text('Giriş Yap'),
+              const _ProfileTitle(title: 'Profil'),
+              const SizedBox(height: 56),
+              _ProfileEmpty(
+                title: 'Profilini görmek için giriş yap',
+                message: 'Paylaşımlarını ve takipçilerini burada görürsün.',
+                actionLabel: 'Giriş Yap',
+                actionIcon: PhosphorIconsBold.signIn,
+                onAction: () => context.go('/auth'),
+              ),
+              const SizedBox(height: 24),
+              Illustration.mosqueFooter(
+                width: MediaQuery.sizeOf(context).width,
               ),
             ],
           ),
@@ -2545,189 +3001,389 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     }
 
     final displayName = _profile?['display_name'] as String? ?? 'Kullanıcı';
+    final initial = displayName.isNotEmpty
+        ? displayName.characters.first.toUpperCase()
+        : '?';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isOwnProfile ? 'Profilim' : displayName),
-        actions: [
-          if (isOwnProfile)
-            IconButton(
-              tooltip: 'Ayarlar',
-              icon: const Icon(Icons.settings_rounded),
-              onPressed: () => context.push('/settings'),
-            ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Text(
-                      displayName.isNotEmpty
-                          ? displayName[0].toUpperCase()
-                          : '?',
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          displayName,
-                          style: theme.textTheme.titleLarge,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: isOwnProfile
+                    ? _ProfileTitle(
+                        title: 'Profilim',
+                        trailing: IconTile(
+                          icon: PhosphorIconsRegular.gearSix,
+                          size: 42,
+                          iconSize: 21,
+                          tooltip: 'Ayarlar',
+                          onTap: () => context.push('/settings'),
+                        ),
+                      )
+                    : Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Geri',
+                            icon: Icon(
+                              PhosphorIconsRegular.caretLeft,
+                              color: AppColors.goldInk,
+                              size: 26,
+                            ),
+                            onPressed: () => context.canPop()
+                                ? context.pop()
+                                : context.go('/home'),
+                          ),
+                          Expanded(
+                            child: Text(
+                              displayName,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.display(size: 30),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 22),
+              Center(child: _ProfileAvatar(initial: initial)),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayName,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          size: 20,
+                          weight: FontWeight.w700,
+                          color: AppColors.cream,
                         ),
                       ),
-                      if (isOwnProfile) ...[
-                        const SizedBox(width: 6),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          tooltip: 'İsmi düzenle',
-                          icon: const Icon(Icons.edit_rounded, size: 18),
-                          onPressed: _showEditNameDialog,
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _StatBadge('$_followerCount', 'Takipçi'),
-                      const SizedBox(width: 32),
-                      _StatBadge('$_followingCount', 'Takip'),
-                      const SizedBox(width: 32),
-                      _StatBadge('${_posts.length}', 'Gönderi'),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (!isOwnProfile && myId != null)
-                    FilledButton.tonal(
-                      onPressed: () async {
-                        final repo = ref.read(profileRepositoryProvider);
-                        if (_isFollowing) {
-                          await repo.unfollow(_effectiveUserId!);
-                        } else {
-                          await repo.follow(_effectiveUserId!);
-                        }
-                        setState(() {
-                          _isFollowing = !_isFollowing;
-                          _followerCount += _isFollowing ? 1 : -1;
-                        });
-                      },
-                      child: Text(_isFollowing ? 'Takibi Bırak' : 'Takip Et'),
                     ),
-                  if (!isOwnProfile && myId != null) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      key: const Key('profile_send_message'),
-                      icon: const Icon(Icons.mail_outline_rounded, size: 18),
-                      label: const Text('Mesaj Gönder'),
-                      onPressed: () => _openChat(displayName),
-                    ),
+                    if (isOwnProfile) ...[
+                      const SizedBox(width: 8),
+                      IconTile(
+                        icon: PhosphorIconsRegular.pencilSimple,
+                        size: 32,
+                        iconSize: 16,
+                        tooltip: 'İsmi düzenle',
+                        onTap: _showEditNameDialog,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const Divider(),
-            if (_error != null)
+              const SizedBox(height: 22),
               Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  children: [
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      key: const Key('profile_posts_retry'),
-                      onPressed: _retry,
-                      child: const Text('Tekrar dene'),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ProfileStats(
+                  followers: _followerCount,
+                  following: _followingCount,
+                  posts: _posts.length,
                 ),
-              )
-            else if (_posts.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Text('Henüz gönderi yok'),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(4),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 2,
-                  mainAxisSpacing: 2,
-                ),
-                itemCount: _posts.length,
-                itemBuilder: (ctx, i) {
-                  final post = _posts[i];
-                  // `thumbnailUrl` zaten `thumbnail_url ?? media_url` — stüdyo
-                  // gönderileri poster'ı `media_url`'e yazdığı için fallback
-                  // ızgarayı dolduran şey (bkz. FeedPost.fromMap).
-                  final thumb = post.thumbnailUrl;
-                  // Yer tutucu tema-duyarlı yüzey rolü kullanır: sabit
-                  // `Colors.grey.shade200` koyu temada ızgarayı beyaza
-                  // boyuyor, üstündeki ikonu da görünmez kılıyordu.
-                  return Stack(
-                    fit: StackFit.expand,
+              ),
+              if (!isOwnProfile && myId != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Row(
                     children: [
-                      if (thumb != null)
-                        Image.network(
-                          thumb,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, err, stack) =>
-                              ColoredBox(color: AppColors.emerald850),
-                        )
-                      else
-                        ColoredBox(
-                          color: AppColors.emerald850,
-                          child: const Icon(Icons.article_rounded),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () async {
+                            final repo = ref.read(profileRepositoryProvider);
+                            if (_isFollowing) {
+                              await repo.unfollow(_effectiveUserId!);
+                            } else {
+                              await repo.follow(_effectiveUserId!);
+                            }
+                            setState(() {
+                              _isFollowing = !_isFollowing;
+                              _followerCount += _isFollowing ? 1 : -1;
+                            });
+                          },
+                          child: Text(
+                            _isFollowing ? 'Takibi Bırak' : 'Takip Et',
+                          ),
                         ),
-                      // Onay bekleyen gönderi yalnız yazarına görünür
-                      // (`feed_select_visible`); "gönderim nerede" sorusunu
-                      // ızgarada yanıtlıyoruz.
-                      if (post.isPending)
-                        Positioned(
-                          left: 4,
-                          top: 4,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              // Scrim sabit koyu → üstündeki altın metin
-                              // tema değişse de okunur kalır.
-                              color: Colors.black.withValues(alpha: 0.66),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('profile_send_message'),
+                          icon: const Icon(PhosphorIconsRegular.envelopeSimple),
+                          label: const Text('Mesaj Gönder'),
+                          onPressed: () => _openChat(displayName),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 24),
+              Divider(height: 1, thickness: 1, color: AppColors.line),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    children: [
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        key: const Key('profile_posts_retry'),
+                        onPressed: _retry,
+                        child: const Text('Tekrar dene'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_posts.isEmpty) ...[
+                const SizedBox(height: 40),
+                _ProfileEmpty(
+                  illustration: true,
+                  title: 'Henüz gönderi yok',
+                  message: isOwnProfile
+                      ? 'İlk videonu paylaşarak topluluğa katıl!'
+                      : 'Bu kullanıcı henüz bir şey paylaşmadı.',
+                  actionLabel: isOwnProfile ? 'Video Paylaş' : null,
+                  actionIcon: PhosphorIconsBold.plus,
+                  onAction: isOwnProfile ? _openCreatePost : null,
+                ),
+                const SizedBox(height: 20),
+                Illustration.mosqueFooter(
+                  width: MediaQuery.sizeOf(context).width,
+                ),
+              ] else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: _posts.length,
+                  itemBuilder: (ctx, i) {
+                    final post = _posts[i];
+                    // `thumbnailUrl` zaten `thumbnail_url ?? media_url` — stüdyo
+                    // gönderileri poster'ı `media_url`'e yazdığı için fallback
+                    // ızgarayı dolduran şey (bkz. FeedPost.fromMap).
+                    final thumb = post.thumbnailUrl;
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (thumb != null)
+                            Image.network(
+                              thumb,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, err, stack) =>
+                                  ColoredBox(color: AppColors.goldFaint),
+                            )
+                          else
+                            ColoredBox(
+                              color: AppColors.goldFaint,
+                              child: Icon(
+                                PhosphorIconsRegular.filmSlate,
+                                color: AppColors.goldInk,
                               ),
-                              child: Text(
-                                'İncelemede',
-                                style: AppTypography.body(
-                                  size: 10,
-                                  color: AppColors.gold,
+                            ),
+                          // Onay bekleyen gönderi yalnız yazarına görünür
+                          // (`feed_select_visible`); "gönderim nerede" sorusunu
+                          // ızgarada yanıtlıyoruz.
+                          if (post.isPending)
+                            Positioned(
+                              left: 6,
+                              top: 6,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: AppColors.goldSoft,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    'İncelemede',
+                                    style: AppTypography.body(
+                                      size: 10,
+                                      weight: FontWeight.w600,
+                                      color: AppColors.onGold,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /// Kendi profilinde "Video Paylaş" → reel paylaşım sheet'i; kapanınca
+  /// ızgara yenilenir (yeni gönderi "İncelemede" rozetiyle görünür).
+  Future<void> _openCreatePost() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const CreatePostSheet(),
+    );
+    if (mounted) await _load();
+  }
+}
+
+/// "Profilim" tarzı büyük serif başlık + süs çizgisi + opsiyonel sağ aksiyon.
+class _ProfileTitle extends StatelessWidget {
+  const _ProfileTitle({required this.title, this.trailing});
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTypography.display(size: 34)),
+              const SizedBox(height: 6),
+              const OrnamentDivider(width: 160),
+            ],
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+/// Yeşil degrade halkalı büyük avatar (baş harf, serif).
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.initial});
+  final String initial;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 96,
+      height: 96,
+      padding: const EdgeInsets.all(2),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppColors.leafGradient,
+      ),
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.goldFaint,
+          border: Border.all(color: Colors.white, width: 3),
+        ),
+        child: Text(
+          initial,
+          style: AppTypography.display(size: 44, color: AppColors.goldSoft),
+        ),
+      ),
+    );
+  }
+}
+
+/// Takipçi · Takip · Gönderi — ikonlu, ince ayırıcılı tek kart.
+class _ProfileStats extends StatelessWidget {
+  const _ProfileStats({
+    required this.followers,
+    required this.following,
+    required this.posts,
+  });
+  final int followers;
+  final int following;
+  final int posts;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget divider() => Container(width: 1, height: 44, color: AppColors.line);
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      child: Row(
+        children: [
+          _StatBadge(PhosphorIconsRegular.users, '$followers', 'Takipçi'),
+          divider(),
+          _StatBadge(PhosphorIconsRegular.userCheck, '$following', 'Takip'),
+          divider(),
+          _StatBadge(PhosphorIconsRegular.monitorPlay, '$posts', 'Gönderi'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Boş / oturumsuz durum: opsiyonel çizim + başlık + açıklama + yeşil buton.
+class _ProfileEmpty extends StatelessWidget {
+  const _ProfileEmpty({
+    required this.title,
+    required this.message,
+    this.actionLabel,
+    this.actionIcon,
+    this.onAction,
+    this.illustration = false,
+  });
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final IconData? actionIcon;
+  final VoidCallback? onAction;
+  final bool illustration;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        children: [
+          if (illustration) ...[
+            const Illustration.emptyVideo(width: 150),
+            const SizedBox(height: 14),
+          ],
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppTypography.body(
+              size: 18,
+              weight: FontWeight.w700,
+              color: AppColors.cream,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppTypography.body(size: 14, color: AppColors.muted),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onAction,
+              icon: Icon(actionIcon),
+              label: Text(actionLabel!),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -2778,22 +3434,33 @@ class _EditNameDialogState extends State<_EditNameDialog> {
 }
 
 class _StatBadge extends StatelessWidget {
+  final IconData icon;
   final String value;
   final String label;
-  const _StatBadge(this.value, this.label);
+  const _StatBadge(this.icon, this.value, this.label);
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-      ],
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 22, color: AppColors.goldInk),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: AppTypography.body(
+              size: 18,
+              weight: FontWeight.w700,
+              color: AppColors.cream,
+            ),
+          ),
+          Text(
+            label,
+            style: AppTypography.body(size: 13, color: AppColors.muted),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2864,9 +3531,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (t.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await ref
-          .read(messagesRepositoryProvider)
-          .send(widget.conversationId, t);
+      await ref.read(messagesRepositoryProvider).send(widget.conversationId, t);
       _input.clear();
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -2888,7 +3553,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   : IconButton(
                       key: const Key('chat_block_user'),
                       tooltip: 'Kullanıcıyı engelle',
-                      icon: const Icon(Icons.block_rounded),
+                      icon: Icon(PhosphorIconsRegular.prohibit, color: AppColors.goldInk),
                       onPressed: _confirmBlock,
                     ),
             ),
@@ -2921,26 +3586,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         alignment: mine
                             ? Alignment.centerRight
                             : Alignment.centerLeft,
+                        // Uzun mesaj kenardan kenara uzamasın.
                         child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+                          ),
+                          margin: const EdgeInsets.symmetric(vertical: 4),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 10,
                           ),
+                          // Gelen baloncuk beyaz sayfada beyazdı → soluk yeşil.
                           decoration: BoxDecoration(
-                            color: mine
-                                ? AppColors.gold
-                                : AppColors.emerald900,
+                            color: mine ? AppColors.gold : AppColors.goldFaint,
                             borderRadius: AppRadii.chatBubble(mine: mine),
-                            border: Border.all(color: AppColors.line),
                           ),
                           child: Text(
                             msg.body,
                             style: AppTypography.body(
                               size: 15,
-                              color: mine
-                                  ? AppColors.onGold
-                                  : AppColors.cream,
+                              color: mine ? AppColors.onGold : AppColors.cream,
                             ),
                           ),
                         ),
@@ -2958,13 +3623,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: TextField(
                       controller: _input,
                       onSubmitted: (_) => _sendOnline(),
-                      decoration: const InputDecoration(hintText: 'Mesaj yaz…'),
+                      decoration: const InputDecoration(
+                        hintText: 'Mesaj yaz…',
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  FilledButton(
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: 'Gönder',
                     onPressed: _sending ? null : _sendOnline,
-                    child: const Icon(Icons.send_rounded, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.gold,
+                      foregroundColor: AppColors.onGold,
+                      minimumSize: const Size.square(44),
+                    ),
+                    icon: const Icon(PhosphorIconsFill.paperPlaneRight, size: 20),
                   ),
                 ],
               ),

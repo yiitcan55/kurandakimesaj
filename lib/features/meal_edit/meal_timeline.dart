@@ -52,7 +52,7 @@ class MealTimeline extends StatelessWidget {
                     cues: cues,
                     durationSec: ms / 1000,
                     progress: progress,
-                    lit: AppColors.success,
+                    lit: AppColors.gold,
                     dim: AppColors.muted.withValues(alpha: 0.35),
                     played: AppColors.muted,
                   ),
@@ -65,7 +65,7 @@ class MealTimeline extends StatelessWidget {
                   height: 44,
                   child: Slider(
                     value: progress,
-                    activeColor: AppColors.success,
+                    activeColor: AppColors.gold,
                     onChanged: ms == 0 || onSeek == null
                         ? null
                         : (x) =>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">
+  <!-- Profil altı: geniş cami silüeti + yumuşak tepeler (soluk yeşil). -->
+  <defs>
+    <linearGradient id="m" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E7A17" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#2E7A17" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E7A17" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#2E7A17" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 150 C60 110 120 118 170 132 L170 200 L0 200 Z" fill="url(#h)"/>
+  <path d="M230 132 C290 112 350 104 400 120 L400 200 L230 200 Z" fill="url(#h)"/>
+  <g fill="url(#m)">
+    <rect x="112" y="78" width="10" height="92" rx="2"/>
+    <path d="M112 78 L117 56 L122 78 Z"/>
+    <rect x="109" y="100" width="16" height="4" rx="2"/>
+    <rect x="278" y="78" width="10" height="92" rx="2"/>
+    <path d="M278 78 L283 56 L288 78 Z"/>
+    <rect x="275" y="100" width="16" height="4" rx="2"/>
+  </g>
+  <g fill="url(#m)">
+    <path d="M136 140 C136 124 148 114 158 112 C168 114 180 124 180 140 Z"/>
+    <path d="M220 140 C220 124 232 114 242 112 C252 114 264 124 264 140 Z"/>
+  </g>
+  <g fill="url(#m)">
+    <path d="M160 128 C160 92 186 74 200 70 C214 74 240 92 240 128 Z"/>
+    <rect x="132" y="138" width="136" height="34" rx="2"/>
+    <rect x="154" y="126" width="92" height="12" rx="3"/>
+  </g>
+  <g fill="#FFFFFF" fill-opacity="0.6">
+    <path d="M190 172 L190 152 A10 10 0 0 1 210 152 L210 172 Z"/>
+    <path d="M150 168 L150 154 A6 6 0 0 1 162 154 L162 168 Z"/>
+    <path d="M238 168 L238 154 A6 6 0 0 1 250 154 L250 168 Z"/>
+  </g>
+  <line x1="200" y1="70" x2="200" y2="48" stroke="#2E7A17" stroke-opacity="0.26" stroke-width="1.6"/>
+  <path d="M204 28 A9 9 0 1 0 204 44 A7 7 0 1 1 204 28 Z" fill="#2E7A17" fill-opacity="0.3"/>
+  <path d="M0 176 C100 162 300 162 400 176 L400 200 L0 200 Z" fill="#FFFFFF" fill-opacity="0.7"/>
+</svg>

@@ -39,8 +39,11 @@ abstract class AppPageTransitions {
         final enter = CurvedAnimation(parent: animation, curve: AppDurations.emphasized);
         final exit = CurvedAnimation(parent: secondaryAnimation, curve: AppDurations.easeOut);
 
+        // secondaryAnimation 0 = üstte başka sayfa YOK. Tween ters yazılmıştı
+        // (begin: exitOffset): en üstteki sayfa kalıcı olarak %3 sola kayık
+        // duruyor, sağda siyah şerit kalıyordu (tüm sharedAxis route'ları).
         return SlideTransition(
-          position: Tween<Offset>(begin: exitOffset, end: Offset.zero).animate(exit),
+          position: Tween<Offset>(begin: Offset.zero, end: exitOffset).animate(exit),
           child: SlideTransition(
             position: Tween<Offset>(begin: enterOffset, end: Offset.zero).animate(enter),
             child: FadeTransition(

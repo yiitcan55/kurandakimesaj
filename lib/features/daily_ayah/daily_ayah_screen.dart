@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,11 +45,11 @@ class DailyAyahScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (data) {
                   if (data == null) {
                     return const EmptyState(
-                      icon: Icons.wb_sunny_rounded,
+                      icon: PhosphorIconsRegular.sun,
                       message: 'Ayet bulunamadı.',
                     );
                   }
@@ -81,9 +82,9 @@ class DailyAyahScreen extends ConsumerWidget {
                                 return IconButton(
                                   icon: Icon(
                                     tts.isSpeaking
-                                        ? Icons.stop_circle_outlined
-                                        : Icons.volume_up_rounded,
-                                    color: Theme.of(context).colorScheme.primary,
+                                        ? PhosphorIconsRegular.stopCircle
+                                        : PhosphorIconsRegular.speakerHigh,
+                                    color: AppColors.goldInk,
                                   ),
                                   tooltip: tts.isSpeaking ? 'Durdur' : 'Sesli Dinle',
                                   onPressed: () {
@@ -145,12 +146,12 @@ class DailyAyahScreen extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: AppColors.success.withValues(alpha: 0.16),
+                                    color: AppColors.goldFaint,
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(hadith.$3,
                                       style: AppTypography.body(
-                                          size: 12, weight: FontWeight.w700, color: AppColors.success)),
+                                          size: 12, weight: FontWeight.w700, color: AppColors.goldInk)),
                                 ),
                               ],
                             ),
@@ -190,10 +191,6 @@ class DailyAyahScreen extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.emerald850,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottomPadding(ctx)),
         child: SingleChildScrollView(

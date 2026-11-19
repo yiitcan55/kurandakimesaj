@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart' show Icons, IconData, ThemeMode;
+import 'package:flutter/material.dart' show IconData, ThemeMode;
+import '../ui/core/app_icons.dart';
 import 'package:flutter/widgets.dart';
 
 /// Onboarding'de seçilen meal tercihi (Uygulama Planı.html §06 A akışı).
@@ -13,11 +14,11 @@ enum MealOption {
 
 /// Kişiselleştirme için ilgi alanları (onboarding kurulum 2. adım).
 enum AppInterest {
-  okuma('Kur\'an Okuma', Icons.menu_book_rounded),
-  ibadet('Günlük İbadet', Icons.mosque_rounded),
-  ezber('Ezber & Öğrenme', Icons.school_rounded),
-  uretim('İçerik Üretimi', Icons.movie_creation_rounded),
-  topluluk('Topluluk', Icons.groups_rounded);
+  okuma('Kur\'an Okuma', PhosphorIconsRegular.bookOpen),
+  ibadet('Günlük İbadet', PhosphorIconsRegular.mosque),
+  ezber('Ezber & Öğrenme', PhosphorIconsRegular.graduationCap),
+  uretim('İçerik Üretimi', PhosphorIconsRegular.filmSlate),
+  topluluk('Topluluk', PhosphorIconsRegular.usersThree);
 
   const AppInterest(this.label, this.icon);
   final String label;

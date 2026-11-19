@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,11 +30,11 @@ class CollectionsScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (items) {
                   if (items.isEmpty) {
                     return const EmptyState(
-                      icon: Icons.bookmark_border_rounded,
+                      icon: PhosphorIconsRegular.bookmarkSimple,
                       message:
                           'Henüz kayıt yok.\nAyet ve dualardaki "Kaydet" ile koleksiyonunu oluştur.',
                     );
@@ -51,10 +52,10 @@ class CollectionsScreen extends ConsumerWidget {
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.only(right: 24),
                               decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.2),
-                                borderRadius: AppRadii.mdAll,
+                                color: AppColors.danger.withValues(alpha: 0.10),
+                                borderRadius: const BorderRadius.all(Radius.circular(22)),
                               ),
-                              child: Icon(Icons.delete_outline_rounded, color: AppColors.accent),
+                              child: Icon(PhosphorIconsRegular.trash, color: AppColors.danger),
                             ),
                             onDismissed: (_) => repo.delete(c.id),
                             child: AppCard(
@@ -76,15 +77,15 @@ class CollectionsScreen extends ConsumerWidget {
                                             style: AppTypography.body(size: 13, color: AppColors.goldInk)),
                                       ),
                                       IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        icon: Icon(Icons.share_rounded, color: AppColors.goldInk, size: 20),
+                                        tooltip: 'Paylaş',
+                                        icon: Icon(PhosphorIconsRegular.shareNetwork, color: AppColors.goldInk, size: 20),
                                         onPressed: () => ref
                                             .read(shareServiceProvider)
                                             .shareText('${c.meal}\n(${c.reference})'),
                                       ),
                                       IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        icon: Icon(Icons.delete_outline_rounded,
+                                        tooltip: 'Sil',
+                                        icon: Icon(PhosphorIconsRegular.trash,
                                             color: AppColors.muted, size: 20),
                                         onPressed: () => repo.delete(c.id),
                                       ),

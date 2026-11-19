@@ -114,9 +114,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Phosphor ikon fontları (MIT) — bkz. lib/ui/core/app_icons.dart.
+  fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Fill.ttf
+    - family: PhosphorBold
+      fonts:
+        - asset: assets/fonts/phosphor/Phosphor-Bold.ttf
+
   assets:
     - assets/quran/quran_full.json
     - assets/quran/tafsir_muhtasar_tr.json
+    - assets/illustrations/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

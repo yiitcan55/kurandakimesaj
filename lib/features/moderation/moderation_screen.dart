@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/backend_repositories.dart';
@@ -68,7 +69,7 @@ Future<bool> _confirm(
           child: const Text('Vazgeç'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.dangerSurface, foregroundColor: AppColors.onDanger),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(confirmLabel),
         ),
@@ -87,7 +88,7 @@ Widget _asyncList<T>(
 }) => async.when(
   loading: () => const Center(child: CircularProgressIndicator()),
   error: (e, _) =>
-      EmptyState(icon: Icons.error_outline_rounded, message: _errorText(e)),
+      EmptyState(icon: PhosphorIconsRegular.warningCircle, message: _errorText(e)),
   data: (items) => items.isEmpty
       ? EmptyState(icon: emptyIcon, message: emptyMessage)
       : builder(items),
@@ -172,12 +173,12 @@ class ModerationScreen extends StatelessWidget {
                 tabs: const [
                   Tab(
                     key: Key('moderation-tab-pending'),
-                    icon: Icon(Icons.hourglass_bottom_rounded),
+                    icon: Icon(PhosphorIconsRegular.hourglassLow),
                     text: 'Bekleyenler',
                   ),
                   Tab(
                     key: Key('moderation-tab-reports'),
-                    icon: Icon(Icons.flag_outlined),
+                    icon: Icon(PhosphorIconsRegular.flag),
                     text: 'Şikâyetler',
                   ),
                 ],
@@ -200,7 +201,7 @@ class _PendingTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _asyncList<FeedPost>(
       ref.watch(pendingPostsProvider),
-      emptyIcon: Icons.verified_rounded,
+      emptyIcon: PhosphorIconsFill.sealCheck,
       emptyMessage: 'Bekleyen içerik yok.\nKuyruk temiz.',
       builder: (posts) => RefreshIndicator(
         onRefresh: () async => ref.invalidate(pendingPostsProvider),
@@ -241,7 +242,7 @@ class _PendingTab extends ConsumerWidget {
                           key: Key('moderation-approve-${post.id}'),
                           onPressed: () =>
                               _setStatus(context, ref, post.id, 'approved'),
-                          icon: const Icon(Icons.check_rounded, size: 18),
+                          icon: const Icon(PhosphorIconsRegular.check, size: 18),
                           label: const Text('Onayla'),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 44),
@@ -267,21 +268,21 @@ class _PendingTab extends ConsumerWidget {
                             await _setStatus(context, ref, post.id, 'rejected');
                           },
                           icon: Icon(
-                            Icons.close_rounded,
+                            PhosphorIconsRegular.x,
                             size: 18,
-                            color: AppColors.accent,
+                            color: AppColors.danger,
                           ),
                           label: Text(
                             'Reddet',
                             style: AppTypography.body(
                               size: 14,
-                              color: AppColors.accent,
+                              color: AppColors.danger,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 44),
                             side: BorderSide(
-                              color: AppColors.accent.withValues(alpha: 0.5),
+                              color: AppColors.danger.withValues(alpha: 0.4),
                             ),
                           ),
                         ),
@@ -305,7 +306,7 @@ class _ReportsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _asyncList<Map<String, dynamic>>(
       ref.watch(reportsProvider),
-      emptyIcon: Icons.shield_moon_rounded,
+      emptyIcon: PhosphorIconsRegular.shieldCheck,
       emptyMessage: 'Bekleyen şikâyet yok.',
       builder: (rows) => RefreshIndicator(
         onRefresh: () async => ref.invalidate(reportsProvider),
@@ -328,9 +329,9 @@ class _ReportsTab extends ConsumerWidget {
                   Row(
                     children: [
                       Icon(
-                        Icons.flag_rounded,
+                        PhosphorIconsFill.flag,
                         size: 18,
-                        color: AppColors.accent,
+                        color: AppColors.danger,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -414,21 +415,21 @@ class _ReportsTab extends ConsumerWidget {
                         );
                       },
                       icon: Icon(
-                        Icons.delete_outline_rounded,
+                        PhosphorIconsRegular.trash,
                         size: 18,
-                        color: AppColors.accent,
+                        color: AppColors.danger,
                       ),
                       label: Text(
                         'İçeriği kaldır',
                         style: AppTypography.body(
                           size: 14,
-                          color: AppColors.accent,
+                          color: AppColors.danger,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 44),
                         side: BorderSide(
-                          color: AppColors.accent.withValues(alpha: 0.5),
+                          color: AppColors.danger.withValues(alpha: 0.4),
                         ),
                       ),
                     )
@@ -436,7 +437,7 @@ class _ReportsTab extends ConsumerWidget {
                     Row(
                       children: [
                         Icon(
-                          Icons.check_circle_outline_rounded,
+                          PhosphorIconsRegular.checkCircle,
                           size: 18,
                           color: AppColors.success,
                         ),
@@ -456,21 +457,21 @@ class _ReportsTab extends ConsumerWidget {
                       onPressed: () =>
                           _deleteComment(context, ref, comment['id'] as String),
                       icon: Icon(
-                        Icons.delete_outline_rounded,
+                        PhosphorIconsRegular.trash,
                         size: 18,
-                        color: AppColors.accent,
+                        color: AppColors.danger,
                       ),
                       label: Text(
                         'Yorumu sil',
                         style: AppTypography.body(
                           size: 14,
-                          color: AppColors.accent,
+                          color: AppColors.danger,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 44),
                         side: BorderSide(
-                          color: AppColors.accent.withValues(alpha: 0.5),
+                          color: AppColors.danger.withValues(alpha: 0.4),
                         ),
                       ),
                     )
@@ -577,7 +578,7 @@ class BlockedUsersScreen extends ConsumerWidget {
             Expanded(
               child: _asyncList<Map<String, dynamic>>(
                 ref.watch(blockedUsersProvider),
-                emptyIcon: Icons.person_off_outlined,
+                emptyIcon: PhosphorIconsRegular.userMinus,
                 emptyMessage:
                     'Engellediğiniz kullanıcı yok.\n'
                     'Bir gönderinin sağ üstündeki menüden kullanıcı engelleyebilirsiniz.',
@@ -603,7 +604,7 @@ class BlockedUsersScreen extends ConsumerWidget {
                                 : null,
                             child: avatar == null
                                 ? Icon(
-                                    Icons.person_rounded,
+                                    PhosphorIconsRegular.user,
                                     size: 20,
                                     color: AppColors.goldInk,
                                   )
@@ -623,7 +624,7 @@ class BlockedUsersScreen extends ConsumerWidget {
                             key: Key('unblock-$userId'),
                             onPressed: () =>
                                 _unblock(context, ref, userId, name),
-                            icon: const Icon(Icons.lock_open_rounded, size: 18),
+                            icon: const Icon(PhosphorIconsRegular.lockOpen, size: 18),
                             label: const Text('Engeli kaldır'),
                             style: TextButton.styleFrom(
                               minimumSize: const Size(0, 44),

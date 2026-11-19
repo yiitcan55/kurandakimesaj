@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -71,7 +72,8 @@ class PrayerScreen extends ConsumerWidget {
             AppHeader(
               title: 'Namaz Vakitleri',
               trailing: IconButton(
-                icon: Icon(Icons.my_location_rounded, color: AppColors.goldInk),
+                tooltip: 'Konumu yenile',
+                icon: Icon(PhosphorIconsRegular.crosshair, color: AppColors.goldInk),
                 onPressed: () => ref.read(prayerControllerProvider.notifier).refresh(),
               ),
             ),
@@ -79,7 +81,7 @@ class PrayerScreen extends ConsumerWidget {
               child: dayAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => EmptyState(
-                  icon: Icons.error_outline_rounded,
+                  icon: PhosphorIconsRegular.warningCircle,
                   message: 'Vakitler hesaplanamadı.\n$e',
                 ),
                 data: (day) => _PrayerBody(day: day),
@@ -150,10 +152,14 @@ class _PrayerBodyState extends ConsumerState<_PrayerBody> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.location_on_rounded, size: 15, color: AppColors.cream2),
+                  Icon(PhosphorIconsRegular.mapPin, size: 15, color: AppColors.cream2),
                   const SizedBox(width: 5),
-                  Text(widget.day.locationLabel,
-                      style: AppTypography.body(size: 13, color: AppColors.cream2)),
+                  Flexible(
+                    child: Text(widget.day.locationLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(size: 13, color: AppColors.cream2)),
+                  ),
                 ],
               ),
             ],
@@ -163,7 +169,7 @@ class _PrayerBodyState extends ConsumerState<_PrayerBody> {
         for (final slot in widget.day.slots)
           _PrayerRow(slot: slot, day: widget.day),
         const SizedBox(height: 18),
-        FilledButton.tonalIcon(
+        OutlinedButton.icon(
           onPressed: () async {
             final ok =
                 await ref.read(prayerControllerProvider.notifier).enableNotifications();
@@ -174,7 +180,7 @@ class _PrayerBodyState extends ConsumerState<_PrayerBody> {
                       ok ? 'Ezan bildirimleri açıldı.' : 'Bildirim izni verilmedi.')),
             );
           },
-          icon: const Icon(Icons.notifications_active_rounded),
+          icon: const Icon(PhosphorIconsRegular.bellRinging),
           label: const Text('Ezan bildirimlerini aç'),
         ),
         const SizedBox(height: 24),
@@ -190,29 +196,17 @@ class _PrayerBodyState extends ConsumerState<_PrayerBody> {
                 runSpacing: 8,
                 children: _kPrayers.map((p) {
                   final isDone = _donePrayers.contains(p);
-                  return FilterChip(
-                    label: Text(p),
+                  return GoldChip(
+                    label: p,
                     selected: isDone,
-                    selectedColor: AppColors.gold.withValues(alpha: 0.22),
-                    checkmarkColor: AppColors.gold,
-                    labelStyle: AppTypography.body(
-                      size: 14,
-                      color: isDone ? AppColors.goldInk : AppColors.cream2,
-                      weight: isDone ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                    side: BorderSide(
-                      color: isDone ? AppColors.gold : AppColors.line,
-                      width: isDone ? 1.5 : 1,
-                    ),
-                    backgroundColor: Colors.transparent,
-                    onSelected: (_) => _toggle(p),
+                    onTap: () => _toggle(p),
                   );
                 }).toList(),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(Icons.bar_chart_rounded, size: 16, color: AppColors.goldInk),
+                  Icon(PhosphorIconsRegular.chartBar, size: 16, color: AppColors.goldInk),
                   const SizedBox(width: 6),
                   Text(
                     'Bu hafta: $_weeklyCount/35 namaz',
@@ -295,8 +289,8 @@ class _PrayerRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              slot.isPrayer ? Icons.mosque_rounded : Icons.wb_twilight_rounded,
-              color: isNext ? AppColors.goldBright : AppColors.goldInk,
+              slot.isPrayer ? PhosphorIconsRegular.mosque : PhosphorIconsRegular.sunHorizon,
+              color: isNext ? AppColors.gold : AppColors.goldInk,
               size: 20,
             ),
             const SizedBox(width: 14),

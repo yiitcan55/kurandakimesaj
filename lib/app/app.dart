@@ -13,7 +13,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/local/app_database.dart';
 import '../data/meal_video_store.dart';
 import '../data/seed/seed_service.dart';
-import '../data/repositories.dart';
 import '../data/widget_background.dart';
 import '../features/ayah_finder/ayah_finder_controller.dart';
 import '../ui/core/theme/app_colors.dart';
@@ -146,26 +145,16 @@ class _KuranAppState extends ConsumerState<KuranApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
-    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    // Yalnız açık tema (beyaz + koyu yeşil, kullanıcı kararı 2026-11-18).
+    // ponytail: `AppSettings.themeMode` + prefs anahtarı kaldı ama okunmuyor;
+    // koyu tema geri gelmezse alanı da sil.
+    AppColors.brightness = Brightness.light;
     return MaterialApp.router(
-      title: 'Kur\'an\'da ki Mesaj',
+      title: "Kur'an'da ki Mesaj",
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
-      themeMode: themeMode,
+      themeMode: ThemeMode.light,
       builder: (context, child) {
-        // Aktif brightness'ı themeMode + platformdan hesapla ve global palete
-        // yaz; AppColors getter'ları widget-build anında doğru (koyu/açık)
-        // renkleri döndürür. (Theme.of(builder-context) güvenilir değil.)
-        final isDark = themeMode == ThemeMode.dark ||
-            (themeMode == ThemeMode.system &&
-                MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-        AppColors.brightness = isDark ? Brightness.dark : Brightness.light;
-        // brightness'a bağlı key: tema değişince tüm alt ağaç yeniden build
-        // olur, böylece AppColors okuyan `const` widget'lar da güncel paleti
-        // alır (go_router delegate mevcut route'u koruduğundan navigasyon
-        // kaybolmaz). İsim-düzenleme çökmesiyle ilgisiz olduğu doğrulandı.
-        //
         // Yazı ölçeği kelepçesi: Android "Yazı tipi boyutu" 2.0×'e, iOS
         // Dynamic Type AX5 ≈3.1×'e kadar çıkıyor ve her sabit-piksel kabı
         // taşırıyor. 1.3 tavanı erişilebilirliği tamamen kesmeden kapları
@@ -173,7 +162,7 @@ class _KuranAppState extends ConsumerState<KuranApp> {
         return MediaQuery.withClampedTextScaling(
           minScaleFactor: 1.0,
           maxScaleFactor: 1.3,
-          child: KeyedSubtree(key: ValueKey(isDark), child: child!),
+          child: child!,
         );
       },
       routerConfig: router,

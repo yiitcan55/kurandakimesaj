@@ -9,6 +9,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import '../../ui/core/app_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -23,6 +24,7 @@ import '../../domain/models.dart';
 import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../../ui/core/widgets.dart';
+import '../community/community_screens.dart' show CreatePostSheet;
 import '../daily_ayah/daily_ayah_screen.dart';
 import '../dhikr/dhikr_screens.dart';
 import '../prayer/prayer_screen.dart';
@@ -46,6 +48,9 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Reels tam ekran akar: video yuvarlak köşeli barın ARKASINA uzanır.
+      // Yalnız Reels'te — diğer sekmelerin listeleri barın altında kalmasın.
+      extendBody: navigationShell.currentIndex == 1,
       body: navigationShell,
       bottomNavigationBar: BottomBar(
         currentIndex: navigationShell.currentIndex,
@@ -73,66 +78,97 @@ class BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Premium panel: üst köşeler yuvarlak + yukarı gölge. Reels'te video bu
+    // köşelerin arkasından görünür (HomeShell.extendBody).
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.emerald900,
-        border: Border(top: BorderSide(color: AppColors.line)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 20,
+            offset: Offset(0, -2),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
         // minHeight (sabit height değil): büyük yazı tipinde etiket iki satıra
         // kaydığında bar da büyür, metin kırpılmaz (WCAG 1.4.4).
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Row(
-            children: [
-              _item(0, Icons.home_rounded, 'Ana Sayfa'),
-              _item(1, Icons.dynamic_feed_rounded, 'Reels'),
-              _fab(),
-              _item(2, Icons.mail_rounded, 'Mesajlar'),
-              _item(3, Icons.person_rounded, 'Profil'),
-            ],
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                _item(
+                  0,
+                  PhosphorIconsRegular.house,
+                  PhosphorIconsFill.house,
+                  'Ana Sayfa',
+                ),
+                _item(
+                  1,
+                  PhosphorIconsRegular.filmSlate,
+                  PhosphorIconsFill.filmSlate,
+                  'Reels',
+                ),
+                _fab(),
+                _item(
+                  2,
+                  PhosphorIconsRegular.envelopeSimple,
+                  PhosphorIconsFill.envelopeSimple,
+                  'Mesajlar',
+                ),
+                _item(
+                  3,
+                  PhosphorIconsRegular.user,
+                  PhosphorIconsFill.user,
+                  'Profil',
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _item(int branch, IconData icon, String label) {
+  Widget _item(int branch, IconData icon, IconData activeIcon, String label) {
     final active = currentIndex == branch;
+    final color = active ? AppColors.leaf : AppColors.cream2;
     return Expanded(
-      child: InkWell(
-        onTap: () => onTap(branch),
-        child: Column(
-          // Bar yüksekliği artık serbest → Column kendi içeriğine göre sarmalı.
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedScale(
-              scale: active ? 1.12 : 1.0,
-              duration: AppDurations.normal,
-              curve: AppDurations.spring,
-              child: TweenAnimationBuilder<Color?>(
+      child: Semantics(
+        selected: active,
+        button: true,
+        child: InkWell(
+          onTap: () => onTap(branch),
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            // Bar yüksekliği serbest → Column kendi içeriğine göre sarmalı.
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedScale(
+                scale: active ? 1.05 : 1.0,
+                duration: AppDurations.normal,
+                curve: AppDurations.spring,
+                child: Icon(active ? activeIcon : icon, size: 24, color: color),
+              ),
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
                 duration: AppDurations.fast,
                 curve: AppDurations.easeOut,
-                tween: ColorTween(
-                  end: active ? AppColors.goldInk : AppColors.muted,
+                style: AppTypography.body(
+                  size: 11,
+                  weight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
                 ),
-                builder: (_, color, _) => Icon(icon, size: 24, color: color),
+                child: Text(label, textAlign: TextAlign.center),
               ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: AppDurations.fast,
-              curve: AppDurations.easeOut,
-              style: AppTypography.body(
-                size: 10.5,
-                weight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active ? AppColors.goldInk : AppColors.muted,
-              ),
-              child: Text(label, textAlign: TextAlign.center),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -149,26 +185,31 @@ class BottomBar extends StatelessWidget {
       child: Center(
         heightFactor: 1,
         child:
-            GestureDetector(
-              onTap: onCreate,
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: AppColors.fabGradient,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.gold.withValues(alpha: 0.35),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.add_rounded,
-                  color: AppColors.onGold,
-                  size: 28,
+            Semantics(
+              button: true,
+              label: 'Oluştur',
+              child: GestureDetector(
+                onTap: onCreate,
+                child: Container(
+                  // Minimal: 46 px (eski 56 + parlak hale iri duruyordu).
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.leafGradient,
+                    borderRadius: BorderRadius.circular(15),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x332E7A17),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    PhosphorIconsBold.plus,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
               ),
             ).animate().scale(
@@ -186,48 +227,80 @@ Future<void> showCreateSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, sheetBottomPadding(ctx, 32)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Oluştur', style: AppTypography.display(size: 26)),
-          const SizedBox(height: 4),
-          Text(
-            'Ayetten içerik üret ve paylaş.',
-            style: AppTypography.body(size: 14, color: AppColors.muted),
-          ),
-          const SizedBox(height: 18),
-          _createItem(
-            ctx,
-            Icons.image_search_rounded,
-            'Ayet Bul',
-            'Görselden ayeti bul',
-            '/ayah-finder',
-          ),
-          _createItem(
-            ctx,
-            Icons.movie_creation_rounded,
-            'Video Edit',
-            'Şablon + tilavet + meal',
-            '/studio',
-          ),
-          _createItem(
-            ctx,
-            Icons.subtitles_rounded,
-            'Meal Düzenle',
-            'Videodaki tilavete meal altyazısı ekle',
-            '/meal-edit',
-          ),
-          _createItem(
-            ctx,
-            Icons.share_rounded,
-            'Paylaşım',
-            'Günün ayetini paylaş',
-            '/daily-ayah',
-          ),
-        ],
+    // Kaydırılabilir: 5 kart kısa ekran / büyük yazıda taşıyordu.
+    builder: (ctx) => SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, sheetBottomPadding(ctx, 32)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Oluştur', style: AppTypography.display(size: 26)),
+            const SizedBox(height: 4),
+            Text(
+              'Ayetten içerik üret ve paylaş.',
+              style: AppTypography.body(size: 14, color: AppColors.muted),
+            ),
+            const SizedBox(height: 18),
+            // Reels'teki ayrı FAB kaldırıldı (premium tasarım): reel paylaşımı
+            // artık buradan. Oturum yoksa giriş ekranına yönlendirir.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                key: const Key('create_reel_item'),
+                onTap: () {
+                  final signedIn = ProviderScope.containerOf(
+                    ctx,
+                    listen: false,
+                  ).read(isSignedInProvider);
+                  Navigator.of(ctx).pop();
+                  if (!signedIn) {
+                    context.push('/auth');
+                    return;
+                  }
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => const CreatePostSheet(),
+                  );
+                },
+                child: _createRow(
+                  PhosphorIconsRegular.monitorPlay,
+                  'Reel Paylaş',
+                  'Videonu Reels akışına gönder',
+                ),
+              ),
+            ),
+            _createItem(
+              ctx,
+              PhosphorIconsRegular.scan,
+              'Ayet Bul',
+              'Görselden ayeti bul',
+              '/ayah-finder',
+            ),
+            _createItem(
+              ctx,
+              PhosphorIconsRegular.filmSlate,
+              'Video Edit',
+              'Şablon + tilavet + meal',
+              '/studio',
+            ),
+            _createItem(
+              ctx,
+              PhosphorIconsRegular.subtitles,
+              'Meal Düzenle',
+              'Videodaki tilavete meal altyazısı ekle',
+              '/meal-edit',
+            ),
+            _createItem(
+              ctx,
+              PhosphorIconsRegular.shareNetwork,
+              'Paylaşım',
+              'Günün ayetini paylaş',
+              '/daily-ayah',
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -247,41 +320,45 @@ Widget _createItem(
         Navigator.of(ctx).pop();
         ctx.push(route);
       },
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.goldFaint,
-              borderRadius: AppRadii.smAll,
-            ),
-            child: Icon(icon, color: AppColors.goldInk),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.body(
-                    size: 16,
-                    weight: FontWeight.w600,
-                    color: AppColors.cream,
-                  ),
-                ),
-                Text(
-                  sub,
-                  style: AppTypography.body(size: 13, color: AppColors.muted),
-                ),
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-        ],
-      ),
+      child: _createRow(icon, title, sub),
     ),
+  );
+}
+
+Widget _createRow(IconData icon, String title, String sub) {
+  return Row(
+    children: [
+      Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: AppColors.goldFaint,
+          borderRadius: AppRadii.smAll,
+        ),
+        child: Icon(icon, color: AppColors.goldInk),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: AppTypography.body(
+                size: 16,
+                weight: FontWeight.w600,
+                color: AppColors.cream,
+              ),
+            ),
+            Text(
+              sub,
+              style: AppTypography.body(size: 13, color: AppColors.muted),
+            ),
+          ],
+        ),
+      ),
+      Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
+    ],
   );
 }
 
@@ -315,12 +392,13 @@ class HomeScreen extends ConsumerWidget {
       // `heroTag` ZORUNLU: `FeedScreen`in FAB'ı (`feed_create_fab`) tag'siz ve
       // `StatefulShellRoute.indexedStack` her iki dalı da ağaçta canlı tutuyor
       // → iki tag'siz FAB "multiple heroes share the same tag" ile patlar.
-      floatingActionButton: FloatingActionButton(
+      // `.small` (40 px, dokunma hedefi 48): eski 56'lık FAB içeriğe göre iriydi.
+      floatingActionButton: FloatingActionButton.small(
         key: const Key('home_ai_fab'),
         heroTag: 'home_ayah_finder_fab',
         tooltip: 'Ayet Bul',
         onPressed: () => context.push('/ayah-finder'),
-        child: const Icon(Icons.auto_awesome_rounded),
+        child: const Icon(PhosphorIconsFill.sparkle, size: 20),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       body: SafeArea(
@@ -328,18 +406,42 @@ class HomeScreen extends ConsumerWidget {
           // Alt boşluk 24 → 96: FAB son satırın üstünü örtmesin.
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
           children: [
-            Text('Selamünaleyküm', style: AppTypography.display(size: 30)),
-            Text(
-              'Hayırlı günler dileriz.',
-              style: AppTypography.body(size: 14, color: AppColors.muted),
+            // Selamlama + sağ üstte soluk cami (dekoratif, dokunma almaz).
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Positioned(
+                  right: -24,
+                  top: -20,
+                  child: Illustration.mosqueHeader(width: 210),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 18),
+                    Text(
+                      'Selamünaleyküm',
+                      style: AppTypography.display(size: 38),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Hayırlı günler dileriz.',
+                      style: AppTypography.body(
+                        size: 16,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 34),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: 22),
 
             // ── Bugün ────────────────────────────────────────────────────
             const SectionLabel(title: 'Bugün', eyebrow: 'VAKİT'),
             const SizedBox(height: 12),
             _HomeRow(
-              icon: Icons.calendar_month_rounded,
+              icon: PhosphorIconsRegular.calendarBlank,
               title: WidgetSyncService.hijriToday(),
               subtitle: greg,
               onTap: () => context.push('/holy-days'),
@@ -351,7 +453,7 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 Expanded(
                   child: _HomeRow(
-                    icon: Icons.explore_rounded,
+                    icon: PhosphorIconsFill.compass,
                     title: 'Kıble',
                     trailing: const SizedBox.shrink(),
                     onTap: () => context.push('/qibla'),
@@ -360,7 +462,7 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _HomeRow(
-                    icon: Icons.mosque_rounded,
+                    icon: PhosphorIconsRegular.mosque,
                     title: 'En Yakın Cami',
                     trailing: const SizedBox.shrink(),
                     onTap: () => context.push('/mosque'),
@@ -412,9 +514,10 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                 _HomeRow(
-                  icon: Icons.grid_view_rounded,
+                  icon: PhosphorIconsRegular.squaresFour,
                   title: 'Tüm Özellikler',
-                  subtitle: '${kFeatures.length} özelliğin tamamı, modüllere ayrılmış.',
+                  subtitle:
+                      '${kFeatures.length} özelliğin tamamı, modüllere ayrılmış.',
                   onTap: () => context.push('/features'),
                 ),
               ],
@@ -426,7 +529,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Ana sayfanın sakin satırı: solda ince ikon, sağda başlık + açıklama.
+/// Ana sayfa satırı: beyaz kart, solda yeşil tonlu ikon kutusu, başlık + açıklama.
 ///
 /// [AppCard]'ın gradyanı burada BİLİNÇLİ kullanılmaz — sayfada tek baskın
 /// yüzey Günün Ayeti hero'su olsun diye satırlar yalnızca hairline kenarlıkla
@@ -455,53 +558,43 @@ class _HomeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.mdAll,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.mdAll,
-            border: Border.all(color: AppColors.line),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: Row(
-            children: [
-              Icon(icon, color: AppColors.goldInk, size: 20),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.body(
-                        size: 15,
-                        weight: FontWeight.w600,
-                        color: AppColors.cream,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        style: AppTypography.body(
-                          size: 12.5,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              trailing ??
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.muted,
-                    size: 20,
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Row(
+        children: [
+          IconTile(icon: icon, size: 42, iconSize: 21),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.body(
+                    size: 16.5,
+                    weight: FontWeight.w600,
+                    color: AppColors.cream,
                   ),
-            ],
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: AppTypography.body(
+                      size: 13.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+          trailing ??
+              Icon(
+                PhosphorIconsRegular.caretRight,
+                color: AppColors.cream2,
+                size: 20,
+              ),
+        ],
       ),
     );
   }
@@ -628,7 +721,7 @@ class _HomeStats extends ConsumerWidget {
       children: [
         Expanded(
           child: _StreakCard(
-            icon: Icons.donut_large_rounded,
+            icon: PhosphorIconsBold.circleNotch,
             value: juzDone,
             label: 'Tamamlanan cüz',
             onTap: () => context.push('/juz-tracker'),
@@ -637,7 +730,7 @@ class _HomeStats extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _StreakCard(
-            icon: Icons.fingerprint_rounded,
+            icon: PhosphorIconsRegular.fingerprint,
             value: dhikr,
             label: 'Bugünkü zikir',
             onTap: () => context.push('/dhikr'),
@@ -707,65 +800,81 @@ class _ReadingGoalCardState extends State<_ReadingGoalCard> {
       );
     }
     final progress = (_today / _goal).clamp(0.0, 1.0);
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.local_fire_department_rounded,
-                  color: AppColors.warning,
-                ),
-                const SizedBox(width: 8),
-                // Expanded (eski `Spacer`+serbest Text değil): büyük yazı
-                // ölçeğinde iki etiket 288px'lik kart genişliğini aşıyor ve
-                // satır yatayda taşıyordu. Sağdaki sayaç doğal genişliğini
-                // korur, soldaki etiket kalan yere sarar.
-                Expanded(
-                  child: Text(
-                    '$_streak gün streak',
-                    style: AppTypography.body(
-                      size: 15,
-                      weight: FontWeight.bold,
-                      color: AppColors.cream,
+            const Positioned(
+              right: -8,
+              bottom: -10,
+              child: Illustration.quranOpen(width: 140),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        PhosphorIconsFill.flame,
+                        color: AppColors.goldInk,
+                        size: 26,
+                      ),
+                      const SizedBox(width: 8),
+                      // Expanded (eski `Spacer`+serbest Text değil): büyük yazı
+                      // ölçeğinde iki etiket 288px'lik kart genişliğini aşıyor ve
+                      // satır yatayda taşıyordu. Sağdaki sayaç doğal genişliğini
+                      // korur, soldaki etiket kalan yere sarar.
+                      Expanded(
+                        child: Text(
+                          '$_streak gün streak',
+                          style: AppTypography.body(
+                            size: 17,
+                            weight: FontWeight.w700,
+                            color: AppColors.cream,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '$_today/$_goal sayfa',
+                        style: AppTypography.body(
+                          size: 13,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    // Sayaçlarla aynı dilde: bar 0'dan değerine yumuşak dolar, snap'lemez.
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: progress),
+                      duration: AppDurations.slow,
+                      curve: AppDurations.easeOut,
+                      builder: (_, value, _) => LinearProgressIndicator(
+                        value: value,
+                        minHeight: 10,
+                        backgroundColor: const Color(0xFFE6EDE3),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          progress >= 1.0 ? AppColors.success : AppColors.gold,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '$_today/$_goal sayfa',
-                  style: AppTypography.body(size: 13, color: AppColors.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              // Sayaçlarla aynı dilde: bar 0'dan değerine yumuşak dolar, snap'lemez.
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: progress),
-                duration: AppDurations.slow,
-                curve: AppDurations.easeOut,
-                builder: (_, value, _) => LinearProgressIndicator(
-                  value: value,
-                  minHeight: 8,
-                  backgroundColor: AppColors.line,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    progress >= 1.0 ? AppColors.success : AppColors.goldInk,
+                  const SizedBox(height: 10),
+                  Text(
+                    _today >= _goal
+                        ? 'Hedef tamamlandı!'
+                        : '${_goal - _today} sayfa kaldı',
+                    style: AppTypography.body(size: 14, color: AppColors.muted),
                   ),
-                ),
+                ],
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _today >= _goal
-                  ? 'Hedef tamamlandı!'
-                  : '${_goal - _today} sayfa kaldı',
-              style: AppTypography.body(size: 12, color: AppColors.muted),
             ),
           ],
         ),
@@ -811,16 +920,23 @@ class _PrayerStripState extends ConsumerState<_PrayerStrip> {
           '${r.inHours}:${(r.inMinutes % 60).toString().padLeft(2, '0')}:${(r.inSeconds % 60).toString().padLeft(2, '0')}';
     }
     return _HomeRow(
-      icon: Icons.access_time_filled_rounded,
+      icon: PhosphorIconsFill.clock,
       title: label,
       onTap: () => context.push('/prayer'),
-      trailing: Text(
-        countdown,
-        style: AppTypography.body(
-          size: 15,
-          weight: FontWeight.w700,
-          color: AppColors.goldInk,
-        ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.goldFaint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          countdown,
+          style: AppTypography.body(
+            size: 15,
+            weight: FontWeight.w700,
+            color: AppColors.goldInk,
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
       ),
     );
   }
@@ -844,7 +960,7 @@ class _StreakCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, color: AppColors.goldInk),
+          Icon(icon, color: AppColors.goldInk, size: 26),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -852,14 +968,15 @@ class _StreakCard extends StatelessWidget {
               children: [
                 AnimatedCounter(
                   value: value,
-                  style: AppTypography.display(
-                    size: 24,
-                    color: AppColors.goldInk,
+                  style: AppTypography.body(
+                    size: 18,
+                    weight: FontWeight.w700,
+                    color: AppColors.cream,
                   ),
                 ),
                 Text(
                   label,
-                  style: AppTypography.body(size: 11.5, color: AppColors.muted),
+                  style: AppTypography.body(size: 13.5, color: AppColors.muted),
                 ),
               ],
             ),
@@ -948,7 +1065,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     radius: 28,
                     backgroundColor: AppColors.goldFaint,
                     child: Icon(
-                      Icons.person_rounded,
+                      PhosphorIconsRegular.user,
                       color: AppColors.goldInk,
                     ),
                   ),
@@ -974,7 +1091,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               GestureDetector(
                                 onTap: _showEditNameDialog,
                                 child: Icon(
-                                  Icons.edit_rounded,
+                                  PhosphorIconsRegular.pencilSimple,
                                   color: AppColors.muted,
                                   size: 18,
                                 ),
@@ -1000,14 +1117,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onTap: () => context.push('/features'),
               child: Row(
                 children: [
-                  Icon(Icons.grid_view_rounded, color: AppColors.goldInk),
+                  Icon(
+                    PhosphorIconsRegular.squaresFour,
+                    color: AppColors.goldInk,
+                  ),
                   const SizedBox(width: 14),
                   Text(
                     'Tüm Özellikler',
                     style: AppTypography.body(size: 16, color: AppColors.cream),
                   ),
                   const Spacer(),
-                  Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                  Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
                 ],
               ),
             ),
@@ -1015,7 +1135,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             SizedBox(
               width: double.infinity,
               child: auth.isSignedIn
-                  ? FilledButton.tonal(
+                  ? OutlinedButton(
                       onPressed: () => auth.signOut(),
                       child: const Text('Çıkış yap'),
                     )
@@ -1055,33 +1175,71 @@ class FeaturesCatalogScreen extends StatelessWidget {
                         style: AppTypography.display(size: 22),
                       ),
                     ),
-                    for (final (i, f)
-                        in kFeatures.where((f) => f.category == cat).indexed)
-                      Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: AppCard(
-                              onTap: () => context.push(f.route),
-                              child: Row(
-                                children: [
-                                  Icon(f.icon, color: AppColors.goldInk),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Text(
-                                      f.title,
-                                      style: AppTypography.body(
-                                        size: 15,
-                                        weight: FontWeight.w600,
-                                        color: AppColors.cream,
+                    // 3 sütun ikon-kutu ızgarası (27 tam genişlik kart çok uzundu).
+                    // Wrap + LayoutBuilder: sabit en, içerik kadar boy → büyük
+                    // yazı ölçeğinde GridView gibi taşmaz.
+                    LayoutBuilder(
+                      builder: (context, c) {
+                        final w = (c.maxWidth - 20) / 3;
+                        return Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            for (final (i, f)
+                                in kFeatures
+                                    .where((f) => f.category == cat)
+                                    .indexed)
+                              SizedBox(
+                                    width: w,
+                                    child: AppCard(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        8,
+                                        14,
+                                        8,
+                                        12,
+                                      ),
+                                      onTap: () => context.push(f.route),
+                                      child: Column(
+                                        children: [
+                                          IconTile(
+                                            icon: f.icon,
+                                            size: 40,
+                                            iconSize: 20,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          // Sabit 2 satır: tek/iki satırlık başlıklar kart boylarını
+                                          // eşitsizleştiriyordu.
+                                          SizedBox(
+                                            height:
+                                                MediaQuery.textScalerOf(
+                                                  context,
+                                                ).scale(12.5 * 1.3) *
+                                                2,
+                                            child: Center(
+                                              child: Text(
+                                                f.title,
+                                                textAlign: TextAlign.center,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTypography.body(
+                                                  size: 12.5,
+                                                  weight: FontWeight.w600,
+                                                  color: AppColors.cream,
+                                                ).copyWith(height: 1.3),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                          .animate(delay: (i * 40).ms)
-                          .fadeIn(duration: AppDurations.normal)
-                          .slideY(begin: 0.12, curve: AppDurations.easeOut),
+                                  )
+                                  .animate(delay: ((i < 8 ? i : 8) * 30).ms)
+                                  .fadeIn(duration: AppDurations.normal),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
                   ],
                 ],
               ),
@@ -1370,7 +1528,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         // Log `mounted`'tan BAĞIMSIZ — entitlement/provisioning profile
         // hataları (.failed / .invalidResponse / .notInteractive) yalnızca
         // burada ayırt edilebilir.
-        debugPrint('SignInWithAppleAuthorizationException (kod: ${e.code}): $e');
+        debugPrint(
+          'SignInWithAppleAuthorizationException (kod: ${e.code}): $e',
+        );
         if (mounted) setState(() => _error = 'Apple ile giriş başarısız.');
       }
       return;
@@ -1403,25 +1563,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       child: Semantics(
         enabled: _canSubmit,
         hint: _canSubmit ? null : _kSocialTermsRequiredHint,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: OutlinedButton.icon(
-            key: key,
-            // Koşullar onaylanmadan sosyal giriş de yapılamaz (Guideline 1.2).
-            onPressed: _canSubmit ? onPressed : null,
-            icon: SvgPicture.string(svg, width: 20, height: 20),
-            label: Text(
-              label,
-              style: AppTypography.body(
-                size: 15,
-                color: foreground,
-              ).copyWith(fontWeight: FontWeight.w600),
-            ),
-            style: OutlinedButton.styleFrom(
-              backgroundColor: background,
-              side: BorderSide(color: border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+        // Pasifken (koşullar onaysız) OutlinedButton zemini şeffafa düşüyordu →
+        // beyaz metin + beyaz Apple logosu beyaz sayfada GÖRÜNMEZDİ. Zemin
+        // sabit kalır, pasiflik opaklıkla gösterilir.
+        child: Opacity(
+          opacity: _canSubmit ? 1 : 0.45,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: OutlinedButton.icon(
+              key: key,
+              // Koşullar onaylanmadan sosyal giriş de yapılamaz (Guideline 1.2).
+              onPressed: _canSubmit ? onPressed : null,
+              icon: SvgPicture.string(svg, width: 20, height: 20),
+              label: Text(
+                label,
+                style: AppTypography.body(
+                  size: 15,
+                  color: foreground,
+                ).copyWith(fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: background,
+                disabledBackgroundColor: background,
+                side: BorderSide(color: border),
+                shape: const StadiumBorder(),
               ),
             ),
           ),
@@ -1476,9 +1641,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               child: GestureDetector(
                 key: const Key('auth_terms_text'),
                 behavior: HitTestBehavior.opaque,
-                onTap: _busy
-                    ? null
-                    : () => _setTermsAccepted(!_termsAccepted),
+                onTap: _busy ? null : () => _setTermsAccepted(!_termsAccepted),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text.rich(
@@ -1532,7 +1695,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     // değişkeni bozuk buton değil, gizli buton üretsin.
     // Doğrulama: flutter test test/auth_navigation_test.dart \
     //   --dart-define=GOOGLE_WEB_CLIENT_ID=test
-    final showGoogle = AppConfig.hasGoogleSignIn &&
+    final showGoogle =
+        AppConfig.hasGoogleSignIn &&
         (!isIOS || AppConfig.googleIosClientId.isNotEmpty);
 
     return Scaffold(
@@ -1601,7 +1765,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         key: const Key('auth_error_text'),
                         style: AppTypography.body(
                           size: 13,
-                          color: AppColors.accent,
+                          color: AppColors.danger,
                         ),
                       ),
                     ],
@@ -1634,26 +1798,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          Expanded(
-                            child: Divider(
-                              color: AppColors.gold.withValues(alpha: 0.25),
-                            ),
-                          ),
+                          Expanded(child: Divider(color: AppColors.line)),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
                               'veya',
                               style: AppTypography.body(
                                 size: 13,
-                                color: AppColors.cream.withValues(alpha: 0.6),
+                                color: AppColors.muted,
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: Divider(
-                              color: AppColors.gold.withValues(alpha: 0.25),
-                            ),
-                          ),
+                          Expanded(child: Divider(color: AppColors.line)),
                         ],
                       ),
                       const SizedBox(height: 18),
@@ -1687,19 +1843,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           key: const Key('auth_google_button'),
                           svg: _kGoogleLogoSvg,
                           label: 'Google ile devam et',
-                          // Zemin Google marka kılavuzu gereği SABİT beyaz →
-                          // üstündeki metin de sabit koyu olmalı (`cream` açık
-                          // temada koyu, KOYU temada krem olurdu → beyaz buton
-                          // üstünde kaybolurdu). `onGold` her iki temada koyu.
+                          // Google marka kılavuzu: beyaz zemin, #1F1F1F metin,
+                          // #747775 kenarlık. (`onGold` yeni temada BEYAZ →
+                          // beyaz buton üstünde beyaz yazı olmuştu.)
                           background: Colors.white,
-                          foreground: AppColors.onGold,
-                          // Kenarlık eskiden `Colors.white.withValues(0.9)`
-                          // idi: beyaz buton + beyaz kenarlık + krem sayfa
-                          // (#F4ECDD) → açık temada butonun sınırı tamamen
-                          // kayboluyordu. `goldInk` açık temada #8A6A1F'e döner
-                          // (krem sayfaya karşı 4.30:1), koyu temada #D4B25B
-                          // kalır — aynı düzeltme koşul onay kutusunda da var.
-                          border: AppColors.goldInk,
+                          foreground: const Color(0xFF1F1F1F),
+                          border: const Color(0xFF747775),
                           onPressed: _googleSignIn,
                         ),
                     ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -43,7 +44,7 @@ class _TopicalScreenState extends ConsumerState<TopicalScreen> {
             Expanded(
               child: topicsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (topics) {
                   final current = _topic ?? (topics.isNotEmpty ? topics.first : null);
                   return Column(
@@ -74,7 +75,7 @@ class _TopicalScreenState extends ConsumerState<TopicalScreen> {
                       else
                         const Expanded(
                           child: EmptyState(
-                              icon: Icons.psychology_rounded, message: 'Konu bulunamadı.'),
+                              icon: PhosphorIconsRegular.brain, message: 'Konu bulunamadı.'),
                         ),
                     ],
                   );
@@ -97,7 +98,7 @@ class _TopicAyahs extends ConsumerWidget {
     final async = ref.watch(topicalProvider(topic));
     return async.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+      error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
       data: (items) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
@@ -125,15 +126,15 @@ class _TopicAyahs extends ConsumerWidget {
                               style: AppTypography.body(size: 13, color: AppColors.goldInk)),
                         ),
                         IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(Icons.share_rounded, color: AppColors.goldInk, size: 20),
+                          tooltip: 'Paylaş',
+                          icon: Icon(PhosphorIconsRegular.shareNetwork, color: AppColors.goldInk, size: 20),
                           onPressed: () => ref
                               .read(shareServiceProvider)
                               .shareText('${a.meal}\n(${a.reference})', subject: topic),
                         ),
                         IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(Icons.bookmark_add_outlined, color: AppColors.goldInk, size: 20),
+                          tooltip: 'Kaydet',
+                          icon: Icon(PhosphorIconsRegular.bookmarkSimple, color: AppColors.goldInk, size: 20),
                           onPressed: () async {
                             await ref.read(collectionsRepositoryProvider).add(
                                   reference: a.reference,

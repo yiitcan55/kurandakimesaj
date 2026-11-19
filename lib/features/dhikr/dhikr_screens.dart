@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,8 +105,29 @@ class DhikrScreen extends ConsumerWidget {
             AppHeader(
               title: 'Zikirmatik',
               trailing: IconButton(
-                icon: Icon(Icons.refresh_rounded, color: AppColors.goldInk),
-                onPressed: ctrl.reset,
+                tooltip: 'Sıfırla',
+                icon: Icon(PhosphorIconsRegular.arrowClockwise, color: AppColors.goldInk),
+                // Tek dokunuşla günün sayısı kayboluyordu → onay iste.
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Sayaç sıfırlansın mı?'),
+                      content: const Text('Bugünkü zikir sayın sıfırlanacak.'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('Vazgeç'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: const Text('Sıfırla'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok == true) ctrl.reset();
+                },
               ),
             ),
             Expanded(
@@ -114,14 +136,14 @@ class DhikrScreen extends ConsumerWidget {
                 onTap: ctrl.increment,
                 child: CenteredScrollBody(
                   builder: (context, maxHeight) {
-                    final dial = CenteredScrollBody.dialSize(maxHeight, 280);
+                    final dial = CenteredScrollBody.dialSize(maxHeight, 250);
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Directionality(
                           textDirection: TextDirection.rtl,
                           child:
-                              Text(s.preset.arabic, style: arabicStyle(size: 34)),
+                              Text(s.preset.arabic, style: arabicStyle(size: 30)),
                         ),
                         const SizedBox(height: 4),
                         Text(s.preset.label,
@@ -143,8 +165,8 @@ class DhikrScreen extends ConsumerWidget {
                                 children: [
                                   AnimatedCounter(
                                     value: s.inCycle,
-                                    style: AppTypography.display(
-                                        size: 64, color: AppColors.goldInk),
+                                    style: AppTypography.body(
+                                        size: 46, weight: FontWeight.w700, color: AppColors.goldInk).copyWith(height: 1.1),
                                   ),
                                   Text('/ ${s.preset.target}',
                                       style: AppTypography.body(
@@ -257,7 +279,8 @@ class _TasbihatScreenState extends State<TasbihatScreen> {
             AppHeader(
               title: 'Tesbihat',
               trailing: IconButton(
-                icon: Icon(Icons.refresh_rounded, color: AppColors.goldInk),
+                tooltip: 'Baştan başla',
+                icon: Icon(PhosphorIconsRegular.arrowClockwise, color: AppColors.goldInk),
                 onPressed: _restart,
               ),
             ),
@@ -282,7 +305,7 @@ class _TasbihatScreenState extends State<TasbihatScreen> {
             Expanded(
               child: _done
                   ? EmptyState(
-                      icon: Icons.check_circle_rounded,
+                      icon: PhosphorIconsFill.checkCircle,
                       message: 'Tesbihat tamamlandı.\n33 Sübhânallâh · 33 Elhamdülillâh · 33 Allâhü Ekber',
                       action: FilledButton(onPressed: _restart, child: const Text('Yeniden başla')),
                     )
@@ -302,7 +325,7 @@ class _TasbihatScreenState extends State<TasbihatScreen> {
                               Directionality(
                                 textDirection: TextDirection.rtl,
                                 child:
-                                    Text(p.arabic, style: arabicStyle(size: 40)),
+                                    Text(p.arabic, style: arabicStyle(size: 32)),
                               ),
                               const SizedBox(height: 6),
                               Text(p.label,
@@ -318,12 +341,12 @@ class _TasbihatScreenState extends State<TasbihatScreen> {
                                       size: Size(dial, dial),
                                       painter: CircularProgressPainter(
                                         progress: _count / p.target,
-                                        strokeWidth: 10,
+                                        strokeWidth: 6,
                                       ),
                                     ),
                                     Text('$_count',
-                                        style: AppTypography.display(
-                                            size: 56, color: AppColors.goldInk)),
+                                        style: AppTypography.body(
+                                            size: 38, weight: FontWeight.w700, color: AppColors.goldInk).copyWith(height: 1.1)),
                                   ],
                                 ),
                               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local/app_database.dart';
@@ -81,7 +82,7 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
             onChanged: (v) => setState(() => _query = v.toLowerCase()),
             decoration: InputDecoration(
               hintText: 'Sûre ara…',
-              prefixIcon: Icon(Icons.search_rounded, color: AppColors.goldInk),
+              prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, color: AppColors.goldInk),
             ),
           ),
         ),
@@ -125,7 +126,7 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
                 key: const Key('rangeBack'),
                 style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                 onPressed: () => setState(() => _surah = null),
-                icon: const Icon(Icons.arrow_back_rounded),
+                icon: const Icon(PhosphorIconsRegular.arrowLeft),
                 label: const Text('Sureyi değiştir'),
               ),
             ),

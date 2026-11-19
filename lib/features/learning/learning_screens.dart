@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,11 +35,11 @@ class MiraclesScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppHeader(title: 'Kuran Mucizeleri'),
+            const AppHeader(title: "Kur'an Mucizeleri"),
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (items) {
                   final cats = <String>{for (final m in items) m.category}.toList();
                   return ListView(
@@ -56,14 +57,14 @@ class MiraclesScreen extends ConsumerWidget {
                               onTap: () => _showText(context, m.title, m.body),
                               child: Row(
                                 children: [
-                                  Icon(Icons.science_rounded, color: AppColors.goldInk),
+                                  const IconTile(icon: PhosphorIconsRegular.flask, size: 40, iconSize: 20),
                                   const SizedBox(width: 14),
                                   Expanded(
                                     child: Text(m.title,
                                         style: AppTypography.body(
                                             size: 15.5, weight: FontWeight.w600, color: AppColors.cream)),
                                   ),
-                                  Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                                  Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
                                 ],
                               ),
                             ),
@@ -98,7 +99,7 @@ class StoriesScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (items) => ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
@@ -109,7 +110,7 @@ class StoriesScreen extends ConsumerWidget {
                           onTap: () => _showText(context, s.title, s.body),
                           child: Row(
                             children: [
-                              Icon(Icons.history_edu_rounded, color: AppColors.goldInk),
+                              const IconTile(icon: PhosphorIconsRegular.scroll, size: 40, iconSize: 20),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
@@ -125,7 +126,7 @@ class StoriesScreen extends ConsumerWidget {
                                   ],
                                 ),
                               ),
-                              Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                              Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
                             ],
                           ),
                         ),
@@ -158,13 +159,13 @@ class TajweedScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (lessons) => ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
-                    FilledButton.tonalIcon(
+                    OutlinedButton.icon(
                       onPressed: () => _startQuiz(context, lessons),
-                      icon: const Icon(Icons.quiz_rounded),
+                      icon: const Icon(PhosphorIconsRegular.question),
                       label: const Text('Mini Quiz başlat'),
                     ),
                     const SizedBox(height: 14),
@@ -266,6 +267,7 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
   int _i = 0;
   int _score = 0;
   bool _answered = false;
+  String? _picked;
   late final List<({TajweedLesson lesson, List<String> options})> _questions;
 
   @override
@@ -295,7 +297,6 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
     final shuffled = _questions[_i].options;
 
     return AlertDialog(
-      backgroundColor: AppColors.emerald850,
       title: Text('Soru ${_i + 1} / $count', style: AppTypography.display(size: 20)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -304,16 +305,26 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
           Text('Bu örnek hangi tecvid kuralına girer?',
               style: AppTypography.body(size: 14, color: AppColors.muted)),
           const SizedBox(height: 10),
-          Text(lesson.example,
-              textDirection: TextDirection.rtl,
-              style: AppTypography.body(size: 22, color: AppColors.cream)),
+          // Arapça örnek: Amiri Quran + RTL (domain kuralı #2).
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(lesson.example,
+                  textAlign: TextAlign.center, style: arabicStyle(size: 26)),
+            ),
+          ),
           const SizedBox(height: 14),
           for (final o in shuffled)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: GoldChip(
+              // Sure Quiz ile aynı doğru/yanlış geri bildirimi (eskiden
+              // GoldChip seçilmeden geçiyordu, kullanıcı sonucu görmüyordu).
+              child: _ChoiceButton(
                 label: o,
-                selected: false,
+                state: !_answered
+                    ? null
+                    : (o == lesson.title ? true : (o == _picked ? false : null)),
                 onTap: _answered
                     ? null
                     : () {
@@ -321,9 +332,10 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
                         final messenger = ScaffoldMessenger.of(context);
                         setState(() {
                           _answered = true;
+                          _picked = o;
                           if (o == lesson.title) _score++;
                         });
-                        Future<void>.delayed(const Duration(milliseconds: 400), () {
+                        Future<void>.delayed(const Duration(milliseconds: 700), () {
                           if (!mounted) return;
                           if (_i + 1 >= count) {
                             navigator.pop();
@@ -334,6 +346,7 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
                             setState(() {
                               _i++;
                               _answered = false;
+                              _picked = null;
                             });
                           }
                         });
@@ -589,13 +602,13 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
           child: async.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) =>
-                EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
             data: (surahs) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.quiz_rounded, size: 72, color: AppColors.goldInk),
+                  const IconTile(icon: PhosphorIconsRegular.question, size: 64, iconSize: 30),
                   const SizedBox(height: 20),
                   Text(
                     'Sure Bilgisi Testi',
@@ -613,13 +626,13 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.emerald850,
-                        borderRadius: BorderRadius.circular(12),
+                        color: AppColors.goldFaint,
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.emoji_events_rounded,
+                          Icon(PhosphorIconsRegular.trophy,
                               color: AppColors.goldInk, size: 20),
                           const SizedBox(width: 8),
                           Text(
@@ -636,10 +649,10 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   ],
                   FilledButton.icon(
                     onPressed: surahs.length >= 4 ? () => _startQuiz(surahs) : null,
-                    icon: const Icon(Icons.play_arrow_rounded),
+                    icon: const Icon(PhosphorIconsFill.play),
                     label: const Text('Quiz\'e Başla'),
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
+                      minimumSize: const Size.fromHeight(46),
                     ),
                   ),
                 ],
@@ -688,9 +701,8 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 6,
-                  backgroundColor: AppColors.emerald850,
-                  valueColor:
-                      AlwaysStoppedAnimation<Color>(AppColors.goldInk),
+                  backgroundColor: AppColors.goldFaint,
+                  color: AppColors.gold,
                 ),
               ),
             ],
@@ -793,7 +805,7 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.emoji_events_rounded,
+                      Icon(PhosphorIconsRegular.trophy,
                           color: AppColors.goldInk, size: 22),
                       const SizedBox(width: 6),
                       Text(
@@ -841,7 +853,7 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                Icon(Icons.check_circle_rounded,
+                                Icon(PhosphorIconsFill.checkCircle,
                                     color: AppColors.correct, size: 16),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -858,7 +870,7 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Icon(Icons.cancel_rounded,
+                                Icon(PhosphorIconsFill.xCircle,
                                     color: AppColors.incorrect, size: 16),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -880,10 +892,10 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
 
                 FilledButton.icon(
                   onPressed: _restart,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(PhosphorIconsRegular.arrowClockwise),
                   label: const Text('Tekrar Dene'),
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
+                    minimumSize: const Size.fromHeight(46),
                   ),
                 ),
               ],

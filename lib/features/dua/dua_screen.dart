@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -112,7 +113,7 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (duas) {
                   final categories = <String>{for (final d in duas) d.category}.toList();
                   final filtered =
@@ -132,7 +133,7 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                             ),
                             if (_notificationsEnabled) ...[
                               ListTile(
-                                leading: const Icon(Icons.wb_sunny_rounded),
+                                leading: const Icon(PhosphorIconsRegular.sun),
                                 title: const Text('Sabah'),
                                 trailing: Text(
                                   _morningTime?.format(context) ?? 'Ayarla',
@@ -140,7 +141,7 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                                 onTap: () => _pickTime(isMorning: true),
                               ),
                               ListTile(
-                                leading: const Icon(Icons.nights_stay_rounded),
+                                leading: const Icon(PhosphorIconsRegular.moonStars),
                                 title: const Text('Akşam'),
                                 trailing: Text(
                                   _eveningTime?.format(context) ?? 'Ayarla',
@@ -194,7 +195,7 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                                     color: AppColors.goldFaint,
                                     borderRadius: AppRadii.smAll,
                                   ),
-                                  child: Icon(Icons.volunteer_activism_rounded,
+                                  child: Icon(PhosphorIconsRegular.handHeart,
                                       color: AppColors.goldInk, size: 20),
                                 ),
                                 const SizedBox(width: 14),
@@ -213,7 +214,7 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                                     ],
                                   ),
                                 ),
-                                Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                                Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
                               ],
                             ),
                           ),
@@ -266,7 +267,7 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
               onPressed: () => ref
                   .read(shareServiceProvider)
                   .shareText('${d.title}\n\n${d.body}\n\n${d.source}', subject: d.title),
-              icon: const Icon(Icons.share_rounded, size: 18),
+              icon: const Icon(PhosphorIconsRegular.shareNetwork, size: 18),
               label: const Text('Paylaş'),
             ),
           ],

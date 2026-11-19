@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/core/theme/app_colors.dart';
@@ -42,7 +43,7 @@ class ReciteScreen extends ConsumerWidget {
                   const SizedBox(height: 22),
                   if (matcher.hasError)
                     const EmptyState(
-                      icon: Icons.error_outline_rounded,
+                      icon: PhosphorIconsRegular.warningCircle,
                       message: 'Kur\'an verisi yüklenemedi.\n'
                           'Uygulamayı kapatıp yeniden açmayı dene.',
                     )
@@ -91,7 +92,7 @@ class ReciteScreen extends ConsumerWidget {
                     ],
                   ] else if (!listening && s.heard.isNotEmpty)
                     const EmptyState(
-                      icon: Icons.search_off_rounded,
+                      icon: PhosphorIconsRegular.magnifyingGlassMinus,
                       message: 'Eşleşen bir ayet bulunamadı.\n'
                           'Biraz daha yavaş ve net okuyup tekrar dene.',
                     ),
@@ -138,7 +139,7 @@ class _MicButton extends StatelessWidget {
               width: 88,
               height: 88,
               child: Icon(
-                listening ? Icons.stop_rounded : Icons.mic_rounded,
+                listening ? PhosphorIconsFill.stop : PhosphorIconsRegular.microphone,
                 size: 40,
                 color: enabled ? AppColors.onGold : AppColors.muted,
               ),
@@ -160,7 +161,7 @@ class _ErrorNote extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, color: AppColors.warning),
+          Icon(PhosphorIconsRegular.info, color: AppColors.warning),
           const SizedBox(width: 12),
           Expanded(
             child: Text(message,

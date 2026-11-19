@@ -25,7 +25,7 @@ void main() {
       expect(find.text('Ders $n'), findsOneWidget);
       expect(find.textContaining('Ders '), findsNWidgets(4));
       await tester.tap(find.text('Ders $n'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 800)); // geri bildirim 700 ms görünür
     }
     expect(seen.length, 6);
   });

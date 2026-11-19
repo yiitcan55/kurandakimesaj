@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/backend_repositories.dart';
@@ -11,9 +12,11 @@ final circlesProvider = FutureProvider<List<Map<String, dynamic>>>(
   (ref) => ref.watch(khatmRepositoryProvider).publicCircles(),
 );
 
-final _claimsProvider = StreamProvider.family<List<Map<String, dynamic>>, String>(
-  (ref, circleId) => ref.watch(khatmRepositoryProvider).watchClaims(circleId),
-);
+final _claimsProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>(
+      (ref, circleId) =>
+          ref.watch(khatmRepositoryProvider).watchClaims(circleId),
+    );
 
 class KhatmScreen extends ConsumerStatefulWidget {
   const KhatmScreen({super.key});
@@ -68,13 +71,18 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                               CustomPaint(
                                 size: const Size(64, 64),
                                 painter: CircularProgressPainter(
-                                    progress: claimed / 30, strokeWidth: 7),
+                                  progress: claimed / 30,
+                                  strokeWidth: 7,
+                                ),
                               ),
-                              Text('$claimed/30',
-                                  style: AppTypography.body(
-                                      size: 12,
-                                      weight: FontWeight.w700,
-                                      color: AppColors.goldInk)),
+                              Text(
+                                '$claimed/30',
+                                style: AppTypography.body(
+                                  size: 12,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.goldInk,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -83,12 +91,17 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Ramazan Hatmi',
-                                  style: AppTypography.display(size: 22)),
                               Text(
-                                  'Bir cüz seç, halkanın hatmine katkıda bulun.',
-                                  style: AppTypography.body(
-                                      size: 13, color: AppColors.cream2)),
+                                'Ramazan Hatmi',
+                                style: AppTypography.display(size: 22),
+                              ),
+                              Text(
+                                'Bir cüz seç, halkanın hatmine katkıda bulun.',
+                                style: AppTypography.body(
+                                  size: 13,
+                                  color: AppColors.cream2,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -111,8 +124,11 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Not: Gerçek zamanlı grup hatmi ve üye senkronizasyonu Supabase Realtime ile sağlanır.',
-                    style: AppTypography.body(size: 12.5, color: AppColors.muted),
+                    'Halka üyeleri aldıkları cüzleri burada birlikte görür.',
+                    style: AppTypography.body(
+                      size: 12.5,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ],
               ),
@@ -135,13 +151,13 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
               child: circlesAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (err, st) => const EmptyState(
-                  icon: Icons.error_outline,
+                  icon: PhosphorIconsRegular.warningCircle,
                   message: 'Halkalar yüklenemedi.',
                 ),
                 data: (circles) {
                   if (circles.isEmpty) {
                     return const EmptyState(
-                      icon: Icons.group_outlined,
+                      icon: PhosphorIconsRegular.users,
                       message: 'Henüz halka yok.',
                     );
                   }
@@ -153,8 +169,7 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                       final circle = circles[index];
                       final title =
                           circle['title'] as String? ?? 'Hatim Halkası';
-                      final description =
-                          circle['description'] as String?;
+                      final description = circle['description'] as String?;
                       return AppCard(
                         onTap: () => setState(() {
                           _selectedCircleId = circle['id'] as String;
@@ -162,28 +177,39 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                         }),
                         child: Row(
                           children: [
-                            Icon(Icons.group_outlined,
-                                color: AppColors.goldInk, size: 28),
+                            const IconTile(
+                              icon: PhosphorIconsRegular.users,
+                              size: 40,
+                              iconSize: 20,
+                            ),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(title,
-                                      style: AppTypography.display(size: 18)),
+                                  Text(
+                                    title,
+                                    style: AppTypography.display(size: 18),
+                                  ),
                                   if (description != null &&
                                       description.isNotEmpty) ...[
                                     const SizedBox(height: 4),
-                                    Text(description,
-                                        style: AppTypography.body(
-                                            size: 13,
-                                            color: AppColors.cream2)),
+                                    Text(
+                                      description,
+                                      style: AppTypography.body(
+                                        size: 13,
+                                        color: AppColors.cream2,
+                                      ),
+                                    ),
                                   ],
                                 ],
                               ),
                             ),
-                            Icon(Icons.arrow_forward_ios,
-                                color: AppColors.muted, size: 16),
+                            Icon(
+                              PhosphorIconsRegular.caretRight,
+                              color: AppColors.muted,
+                              size: 16,
+                            ),
                           ],
                         ),
                       );
@@ -200,8 +226,7 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
 
   Widget _buildJuzGridView() {
     final claimsAsync = ref.watch(_claimsProvider(_selectedCircleId!));
-    final myId =
-        ref.read(supabaseClientProvider)?.auth.currentUser?.id;
+    final myId = ref.read(supabaseClientProvider)?.auth.currentUser?.id;
 
     return claimsAsync.when(
       loading: () => Scaffold(
@@ -213,8 +238,7 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                 title: _selectedCircleTitle,
                 onBack: () => setState(() => _selectedCircleId = null),
               ),
-              const Expanded(
-                  child: Center(child: CircularProgressIndicator())),
+              const Expanded(child: Center(child: CircularProgressIndicator())),
             ],
           ),
         ),
@@ -230,7 +254,7 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
               ),
               const Expanded(
                 child: EmptyState(
-                  icon: Icons.error_outline,
+                  icon: PhosphorIconsRegular.warningCircle,
                   message: 'Cüz bilgileri yüklenemedi.',
                 ),
               ),
@@ -246,9 +270,9 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
         final mine = myId == null
             ? <int>{}
             : claims
-                .where((c) => c['user_id'] == myId)
-                .map((c) => c['juz_number'] as int)
-                .toSet();
+                  .where((c) => c['user_id'] == myId)
+                  .map((c) => c['juz_number'] as int)
+                  .toSet();
         final claimed = takenByOthers.length + mine.length;
 
         return Scaffold(
@@ -276,14 +300,18 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                                   CustomPaint(
                                     size: const Size(64, 64),
                                     painter: CircularProgressPainter(
-                                        progress: claimed / 30,
-                                        strokeWidth: 7),
+                                      progress: claimed / 30,
+                                      strokeWidth: 7,
+                                    ),
                                   ),
-                                  Text('$claimed/30',
-                                      style: AppTypography.body(
-                                          size: 12,
-                                          weight: FontWeight.w700,
-                                          color: AppColors.goldInk)),
+                                  Text(
+                                    '$claimed/30',
+                                    style: AppTypography.body(
+                                      size: 12,
+                                      weight: FontWeight.w700,
+                                      color: AppColors.goldInk,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -292,13 +320,17 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(_selectedCircleTitle,
-                                      style: AppTypography.display(size: 22)),
                                   Text(
-                                      'Bir cüz seç, halkanın hatmine katkıda bulun.',
-                                      style: AppTypography.body(
-                                          size: 13,
-                                          color: AppColors.cream2)),
+                                    _selectedCircleTitle,
+                                    style: AppTypography.display(size: 22),
+                                  ),
+                                  Text(
+                                    'Bir cüz seç, halkanın hatmine katkıda bulun.',
+                                    style: AppTypography.body(
+                                      size: 13,
+                                      color: AppColors.cream2,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -307,7 +339,9 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                       ),
                       const SizedBox(height: 18),
                       const SectionLabel(
-                          title: 'Cüz Dağıtımı', eyebrow: 'Halka'),
+                        title: 'Cüz Dağıtımı',
+                        eyebrow: 'Halka',
+                      ),
                       const SizedBox(height: 12),
                       GridView.count(
                         shrinkWrap: true,
@@ -317,10 +351,12 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
                         crossAxisSpacing: 10,
                         children: [
                           for (var n = 1; n <= 30; n++)
-                            _juzCell(n,
-                                takenByOthers: takenByOthers,
-                                mine: mine,
-                                onTap: () => _claimJuz(n, mine)),
+                            _juzCell(
+                              n,
+                              takenByOthers: takenByOthers,
+                              mine: mine,
+                              onTap: () => _claimJuz(n, mine),
+                            ),
                         ],
                       ),
                     ],
@@ -338,9 +374,7 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
     if (_claiming) return;
     setState(() => _claiming = true);
     try {
-      await ref
-          .read(khatmRepositoryProvider)
-          .claim(_selectedCircleId!, n);
+      await ref.read(khatmRepositoryProvider).claim(_selectedCircleId!, n);
     } finally {
       if (mounted) setState(() => _claiming = false);
     }
@@ -366,24 +400,32 @@ class _KhatmScreenState extends ConsumerState<KhatmScreen> {
       bg = Colors.transparent;
       fg = AppColors.cream2;
     }
-    return InkWell(
-      borderRadius: AppRadii.smAll,
-      onTap: (taken && !isMine) || _claiming
-          ? null
-          : onTap ??
-              () => setState(() {
+    // Renk Material'da, InkWell onun İÇİNDE: dolu hücrede ripple renkli
+    // zeminin altında kalıp görünmüyordu.
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.smAll,
+        side: BorderSide(color: isMine ? AppColors.gold : AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: (taken && !isMine) || _claiming
+            ? null
+            : onTap ??
+                  () => setState(() {
                     isMine ? _mine.remove(n) : _mine.add(n);
                   }),
-      child: Container(
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: AppRadii.smAll,
-          border: Border.all(color: isMine ? AppColors.gold : AppColors.line),
-        ),
-        child: Text('$n',
+        child: Center(
+          child: Text(
+            '$n',
             style: AppTypography.body(
-                size: 15, weight: FontWeight.w700, color: fg)),
+              size: 15,
+              weight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ),
       ),
     );
   }

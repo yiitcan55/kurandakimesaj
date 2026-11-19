@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">
+  <!-- Boş durum: eğik video kartı + play + ışın çizgileri. -->
+  <rect x="22" y="36" width="120" height="88" rx="18" fill="#2E7A17" fill-opacity="0.08" transform="rotate(-6 82 80)"/>
+  <g transform="rotate(-8 100 82)">
+    <rect x="44" y="40" width="124" height="86" rx="18" fill="#FFFFFF" stroke="#7FA676" stroke-width="3"/>
+    <path d="M94 66 L94 100 L122 83 Z" fill="none" stroke="#7FA676" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <g stroke="#7FA676" stroke-width="3" stroke-linecap="round">
+    <line x1="160" y1="14" x2="154" y2="30"/>
+    <line x1="182" y1="22" x2="168" y2="36"/>
+    <line x1="190" y1="46" x2="172" y2="48"/>
+  </g>
+  <ellipse cx="104" cy="140" rx="58" ry="6" fill="#2E7A17" fill-opacity="0.06"/>
+</svg>

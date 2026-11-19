@@ -19,6 +19,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kurandakimesaj/ui/core/app_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurandakimesaj/data/local/app_database.dart';
 import 'package:kurandakimesaj/data/repositories.dart'; // TtsService'i de dışa verir
@@ -91,9 +92,9 @@ Future<void> _pumpReader(WidgetTester tester, Brightness brightness) async {
 
 /// Sepya varsayılan KAPALI gelir; başlıktaki güneş simgesi onu açar.
 Future<void> _enableSepia(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.wb_sunny_rounded));
+  await tester.tap(find.byIcon(PhosphorIconsRegular.sun));
   await tester.pumpAndSettle();
-  expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget,
+  expect(find.byIcon(PhosphorIconsRegular.moon), findsOneWidget,
       reason: 'sepya açılmadı — simge değişmedi');
 }
 

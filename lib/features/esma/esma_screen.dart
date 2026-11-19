@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,7 +29,7 @@ class EsmaScreen extends ConsumerWidget {
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => EmptyState(
-                  icon: Icons.error_outline_rounded,
+                  icon: PhosphorIconsRegular.warningCircle,
                   message: 'Esmaül Hüsna yüklenemedi: $e',
                 ),
                 data: (names) => GridView.builder(
@@ -49,10 +50,13 @@ class EsmaScreen extends ConsumerWidget {
                         children: [
                           Directionality(
                             textDirection: TextDirection.rtl,
-                            child: Text(e.arabic,
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                style: arabicStyle(size: 30).copyWith(height: 1.35)),
+                            // clip uzun isimleri ("مالك الملك") kesiyordu → sığdır.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(e.arabic,
+                                  maxLines: 1,
+                                  style: arabicStyle(size: 30).copyWith(height: 1.35)),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(e.name,
@@ -70,7 +74,7 @@ class EsmaScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                    ).animate(delay: (i * 18).ms).fadeIn(duration: AppDurations.fast);
+                    ).animate(delay: ((i < 12 ? i : 12) * 18).ms).fadeIn(duration: AppDurations.fast);
                   },
                 ),
               ),
@@ -93,10 +97,10 @@ class EsmaScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Directionality(
               textDirection: TextDirection.rtl,
-              child: Text(e.arabic, style: arabicStyle(size: 52)),
+              child: Text(e.arabic, style: arabicStyle(size: 44)),
             ),
             const SizedBox(height: 12),
-            Text(e.name, style: AppTypography.display(size: 28)),
+            Text(e.name, style: AppTypography.display(size: 24)),
             const SizedBox(height: 8),
             Text(e.meaning,
                 textAlign: TextAlign.center,

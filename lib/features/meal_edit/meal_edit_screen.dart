@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
@@ -192,7 +193,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: [
                     _brandRow(s),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 4),
                     _titleBlock(),
                     const SizedBox(height: 16),
                     if (s.linkShared && s.videoPath == null) ...[
@@ -232,14 +233,12 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                   child: FilledButton(
                     key: const Key('mealEditCta'),
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      backgroundColor: AppColors.successSurface,
-                      foregroundColor: AppColors.onSuccess,
+                      minimumSize: const Size.fromHeight(46),
                     ),
                     onPressed: s.cues.isEmpty || s.publishing || s.published
                         ? null
                         : () => _publish(s),
-                    child: const Text('Meal Edit'),
+                    child: const Text("Reels'te Yayınla"),
                   ),
                 ),
               ),
@@ -250,80 +249,25 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     );
   }
 
-  Widget _brandRow(MealEditState s) => Row(
-    children: [
-      IconButton(
-        tooltip: 'Geri',
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        onPressed: s.publishing ? null : () => context.pop(),
-        icon: Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.goldInk),
-      ),
-      Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          borderRadius: AppRadii.smAll,
-          border: Border.all(color: AppColors.gold, width: 1),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.emerald700, AppColors.emerald950],
-          ),
-        ),
-        alignment: Alignment.center,
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Text('إقرأ', style: arabicStyle(size: 15)),
-        ),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Kur'an'da ki Mesaj", style: AppTypography.display(size: 20)),
-            Text(
-              "Kur'an'ı daha iyi anlamak için",
-              style: AppTypography.body(size: 12, color: AppColors.muted),
-            ),
-          ],
-        ),
-      ),
-      IconButton(
-        key: const Key('mealInfoButton'),
-        tooltip: 'Bilgi',
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        onPressed: _showInfo,
-        icon: Icon(Icons.info_outline_rounded, color: AppColors.goldInk),
-      ),
-    ],
+  // Diğer detay sayfalarıyla aynı başlık dili (AppHeader); eski marka satırı
+  // + ayrı başlık bloğu tek bu ekranda farklı duruyordu.
+  Widget _brandRow(MealEditState s) => AppHeader(
+    title: 'Meal Düzenle',
+    onBack: s.publishing ? () {} : () => context.pop(),
+    trailing: IconButton(
+      key: const Key('mealInfoButton'),
+      tooltip: 'Bilgi',
+      onPressed: _showInfo,
+      icon: Icon(PhosphorIconsRegular.info, color: AppColors.goldInk),
+    ),
   );
 
-  Widget _titleBlock() => Row(
-    children: [
-      Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.16),
-          borderRadius: AppRadii.smAll,
-        ),
-        child: Icon(Icons.subtitles_rounded, color: AppColors.success),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Meal Düzenle', style: AppTypography.display(size: 28)),
-            Text(
-              'Videodaki ayetleri algıla ve mealini ekle',
-              style: AppTypography.body(size: 13.5, color: AppColors.muted),
-            ),
-          ],
-        ),
-      ),
-    ],
+  Widget _titleBlock() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Text(
+      'Videodaki ayetleri algıla ve mealini ekle',
+      style: AppTypography.body(size: 13.5, color: AppColors.muted),
+    ),
   );
 
   Widget _linkHint() => AppCard(
@@ -331,7 +275,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.link_rounded, color: AppColors.goldInk),
+        Icon(PhosphorIconsRegular.link, color: AppColors.goldInk),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -394,7 +338,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
         key: const Key('mealPickVideo'),
         style: FilledButton.styleFrom(minimumSize: const Size(44, 48)),
         onPressed: s.publishing ? null : _notifier.pickVideo,
-        icon: const Icon(Icons.video_library_rounded),
+        icon: const Icon(PhosphorIconsRegular.filmReel),
         label: const Text('Video Seç'),
       ),
     );
@@ -426,7 +370,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
           top: 8,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColors.successSurface,
+              color: AppColors.gold,
               borderRadius: BorderRadius.circular(99),
             ),
             child: Padding(
@@ -436,7 +380,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                 style: AppTypography.body(
                   size: 11.5,
                   weight: FontWeight.w700,
-                  color: AppColors.onSuccess,
+                  color: AppColors.onGold,
                 ),
               ),
             ),
@@ -481,7 +425,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             color: AppColors.onMedia,
             onPressed: _openFullscreen,
-            icon: const Icon(Icons.fullscreen_rounded),
+            icon: const Icon(PhosphorIconsRegular.cornersOut),
           ),
         ),
       ],
@@ -501,7 +445,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
           ),
           onPressed: _togglePlay,
           icon: Icon(
-            v.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            v.isPlaying ? PhosphorIconsFill.pause : PhosphorIconsFill.play,
             size: compact ? 24 : 32,
           ),
         ),
@@ -518,7 +462,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, color: AppColors.goldInk),
+              Icon(PhosphorIconsRegular.sparkle, color: AppColors.goldInk),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -530,7 +474,8 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              _pill(s),
+              // Flexible: 320 dp @1.3× durum hapı satırı 82 px taşırıyordu.
+              Flexible(child: _pill(s)),
             ],
           ),
           const SizedBox(height: 6),
@@ -574,7 +519,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
       MealEditPhase.idle => 'Bekliyor',
     };
     final lit = s.phase == MealEditPhase.ready || s.phase == MealEditPhase.analyzing;
-    final color = lit ? AppColors.success : AppColors.muted;
+    final color = lit ? AppColors.goldInk : AppColors.muted;
     return InkWell(
       key: const Key('mealAnalysisPill'),
       borderRadius: BorderRadius.circular(99),
@@ -600,12 +545,16 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  Text(
-                    label,
-                    style: AppTypography.body(
-                      size: 12,
-                      weight: FontWeight.w700,
-                      color: color,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        size: 12,
+                        weight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
                   ),
                 ],
@@ -622,7 +571,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
     onTap: () => _pickRange(s),
     child: Row(
       children: [
-        Icon(Icons.tune_rounded, color: AppColors.goldInk),
+        Icon(PhosphorIconsRegular.slidersHorizontal, color: AppColors.goldInk),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -643,7 +592,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
             ],
           ),
         ),
-        Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
       ],
     ),
   );
@@ -651,7 +600,7 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
   Widget _styleRow(MealEditState s) => AppCard(
     child: Row(
       children: [
-        Icon(Icons.text_fields_rounded, color: AppColors.goldInk),
+        Icon(PhosphorIconsRegular.textAa, color: AppColors.goldInk),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -690,10 +639,10 @@ class _MealEditScreenState extends ConsumerState<MealEditScreen> {
                   style: AppTypography.body(
                     size: 13,
                     weight: FontWeight.w600,
-                    color: AppColors.success,
+                    color: AppColors.goldInk,
                   ),
                 ),
-                Icon(Icons.arrow_drop_down_rounded, color: AppColors.success),
+                Icon(PhosphorIconsRegular.caretDown, color: AppColors.goldInk),
               ],
             ),
           ),
@@ -846,7 +795,7 @@ class MealFullscreen extends ConsumerWidget {
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 color: AppColors.onMedia,
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(PhosphorIconsRegular.x),
               ),
             ),
           ),

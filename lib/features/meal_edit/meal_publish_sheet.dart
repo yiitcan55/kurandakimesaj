@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../../ui/core/widgets.dart';
@@ -15,10 +16,6 @@ Future<void> showMealPublishSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.emerald850,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
     builder: (_) => _MealPublishSheet(
       onPublish: onPublish,
       disabledReason: disabledReason,
@@ -112,7 +109,7 @@ class _MealPublishSheetState extends State<_MealPublishSheet> {
                 ),
                 IconButton(
                   tooltip: 'Kapat',
-                  icon: Icon(Icons.close_rounded, color: AppColors.muted),
+                  icon: Icon(PhosphorIconsRegular.x, color: AppColors.muted),
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
                 ),
               ],
@@ -139,8 +136,8 @@ class _MealPublishSheetState extends State<_MealPublishSheet> {
             CheckboxListTile(
               key: const Key('meal_rights_checkbox'),
               value: _rightsAccepted,
-              activeColor: AppColors.success,
-              checkColor: AppColors.onSuccess,
+              activeColor: AppColors.gold,
+              checkColor: AppColors.onGold,
               onChanged: _busy
                   ? null
                   : (v) => setState(() => _rightsAccepted = v ?? false),
@@ -189,7 +186,7 @@ class _MealPublishSheetState extends State<_MealPublishSheet> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.publish_rounded, size: 18),
+                  : const Icon(PhosphorIconsRegular.uploadSimple, size: 18),
               label: const Text("Reels'e Yayınla"),
             ),
           ],

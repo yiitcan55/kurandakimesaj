@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -19,13 +20,15 @@ class _Disclaimer extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: AppRadii.smAll,
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+        // Kahverengi uyarı kutusu yeşil/beyaz temaya uymuyordu; uyarı tonu
+        // yalnız ikonda kalır.
+        color: AppColors.goldFaint,
+        borderRadius: AppRadii.mdAll,
+        border: Border.all(color: AppColors.line),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, color: AppColors.accent, size: 20),
+          Icon(PhosphorIconsRegular.info, color: AppColors.warning, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(text, style: AppTypography.body(size: 12.5, color: AppColors.cream2)),
@@ -172,9 +175,13 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                           style: AppTypography.eyebrow(),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          '${fmt(zakat)} ₺',
-                          style: AppTypography.display(size: 40, color: AppColors.goldInk),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '${fmt(zakat)} ₺',
+                            style: AppTypography.display(size: 34, color: AppColors.goldInk),
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -307,21 +314,19 @@ class _MezhepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
+      borderRadius: AppRadii.mdAll,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppDurations.fast,
+        constraints: const BoxConstraints(minHeight: 56),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.gold.withValues(alpha: 0.15)
-              : AppColors.accent.withValues(alpha: 0.06),
-          borderRadius: AppRadii.smAll,
+          color: selected ? AppColors.goldFaint : AppColors.emerald900,
+          borderRadius: AppRadii.mdAll,
           border: Border.all(
-            color: selected
-                ? AppColors.gold.withValues(alpha: 0.7)
-                : AppColors.accent.withValues(alpha: 0.2),
-            width: selected ? 1.5 : 1,
+            color: selected ? AppColors.gold : AppColors.line,
+            width: selected ? 1.5 : 1.2,
           ),
         ),
         child: Column(
@@ -381,7 +386,7 @@ class MosqueScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.mosque_rounded, color: AppColors.goldInk, size: 32),
+                        const IconTile(icon: PhosphorIconsRegular.mosque, size: 44),
                         const SizedBox(height: 12),
                         Text('Yakındaki Camiler', style: AppTypography.display(size: 24)),
                         const SizedBox(height: 6),
@@ -390,7 +395,7 @@ class MosqueScreen extends ConsumerWidget {
                         const SizedBox(height: 16),
                         FilledButton.icon(
                           onPressed: () => _openMaps(ref),
-                          icon: const Icon(Icons.map_rounded),
+                          icon: const Icon(PhosphorIconsRegular.mapTrifold),
                           label: const Text('Haritada aç'),
                         ),
                       ],
@@ -398,8 +403,7 @@ class MosqueScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    'Not: Uygulama içi harita ve cami listesi Google Places / harita servisi entegrasyonu gerektirir. '
-                    'Şu an cihazınızın harita uygulamasında "cami" araması açılır.',
+                    'Cami listesi cihazınızın harita uygulamasında açılır.',
                     style: AppTypography.body(size: 12.5, color: AppColors.muted),
                   ),
                 ],
@@ -446,13 +450,13 @@ class DonateScreen extends ConsumerWidget {
                   AppCard(
                     child: Row(
                       children: [
-                        Icon(Icons.notifications_active_rounded, color: AppColors.goldInk),
+                        Icon(PhosphorIconsRegular.bellRinging, color: AppColors.goldInk),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text('Günlük sadaka hatırlatıcısı',
                               style: AppTypography.body(size: 15, color: AppColors.cream)),
                         ),
-                        FilledButton.tonal(
+                        OutlinedButton(
                           onPressed: () async {
                             final messenger = ScaffoldMessenger.of(context);
                             final n = ref.read(notificationServiceProvider);
@@ -486,7 +490,7 @@ class DonateScreen extends ConsumerWidget {
                                 color: AppColors.goldFaint,
                                 borderRadius: AppRadii.smAll,
                               ),
-                              child: Icon(Icons.favorite_rounded, color: AppColors.goldInk),
+                              child: Icon(PhosphorIconsFill.heart, color: AppColors.goldInk),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -500,7 +504,7 @@ class DonateScreen extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            Icon(Icons.open_in_new_rounded, color: AppColors.goldInk, size: 18),
+                            Icon(PhosphorIconsRegular.arrowSquareOut, color: AppColors.goldInk, size: 18),
                           ],
                         ),
                       ),
@@ -550,7 +554,7 @@ class _DreamScreenState extends ConsumerState<DreamScreen> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   hintText: 'Sembol ara (su, yılan, ev…)',
-                  prefixIcon: Icon(Icons.search_rounded, color: AppColors.goldInk),
+                  prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, color: AppColors.goldInk),
                 ),
               ),
             ),
@@ -564,11 +568,11 @@ class _DreamScreenState extends ConsumerState<DreamScreen> {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (symbols) {
                   if (symbols.isEmpty) {
                     return const EmptyState(
-                      icon: Icons.bedtime_rounded,
+                      icon: PhosphorIconsRegular.moonStars,
                       message: 'Bu sembol bulunamadı.',
                     );
                   }
@@ -584,12 +588,16 @@ class _DreamScreenState extends ConsumerState<DreamScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Icon(Icons.bedtime_rounded, color: AppColors.goldInk, size: 20),
+                                    Icon(PhosphorIconsRegular.moonStars, color: AppColors.goldInk, size: 20),
                                     const SizedBox(width: 10),
-                                    Text(s.term,
-                                        style: AppTypography.body(
-                                            size: 16, weight: FontWeight.w700, color: AppColors.cream)),
-                                    const Spacer(),
+                                    Expanded(
+                                      child: Text(s.term,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.body(
+                                              size: 16, weight: FontWeight.w700, color: AppColors.cream)),
+                                    ),
+                                    const SizedBox(width: 8),
                                     Text(s.category,
                                         style: AppTypography.body(size: 12, color: AppColors.goldInk)),
                                   ],

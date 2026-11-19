@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kurandakimesaj/ui/core/app_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:kurandakimesaj/data/backend_repositories.dart';
@@ -163,7 +164,7 @@ void main() {
   ) async {
     await _pumpFeed(tester, overrides: _cloudOverrides(), topInset: 59);
 
-    final icon = find.byIcon(Icons.volume_up_rounded);
+    final icon = find.byIcon(PhosphorIconsRegular.speakerHigh);
     expect(icon, findsOneWidget, reason: 'ses tuşu çizilmedi');
     final button = find.ancestor(of: icon, matching: find.byType(InkWell));
     expect(
@@ -198,7 +199,7 @@ void main() {
     );
 
     expect(
-      find.byIcon(Icons.cloud_off_rounded),
+      find.byIcon(PhosphorIconsRegular.cloudSlash),
       findsOneWidget,
       reason: 'çevrimdışı durum kurulamadı (test anlamsız)',
     );
@@ -326,7 +327,7 @@ void main() {
     await tester.tapAt(const Offset(195, 300));
     await tester.pump(const Duration(milliseconds: 400));
 
-    final icon = find.byIcon(Icons.play_arrow_rounded);
+    final icon = find.byIcon(PhosphorIconsFill.play);
     expect(icon, findsOneWidget, reason: 'duraklatma ikonu çizilmedi (test anlamsız)');
     // Çift-dokun kalbi `_ReelPage` içinde SafeArea DIŞINDA, tam ortada çizilir;
     // ikon da onunla aynı noktada olmalı (390×844 → 195, 422).

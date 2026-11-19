@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -44,7 +45,7 @@ class FastingScreen extends ConsumerWidget {
             Expanded(
               child: dayAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
                 data: (day) {
                   final imsak = day.slots.firstWhere((s) => s.name == 'İmsak');
                   final iftar = day.slots.firstWhere((s) => s.name == 'Akşam');
@@ -67,7 +68,7 @@ class FastingScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: _TimeCard(
-                              icon: Icons.nightlight_round,
+                              icon: PhosphorIconsRegular.moon,
                               label: 'İmsak (Sahur)',
                               time: DateFormat('HH:mm').format(imsak.time),
                             ),
@@ -75,7 +76,7 @@ class FastingScreen extends ConsumerWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: _TimeCard(
-                              icon: Icons.dinner_dining_rounded,
+                              icon: PhosphorIconsRegular.forkKnife,
                               label: 'İftar (Akşam)',
                               time: DateFormat('HH:mm').format(iftar.time),
                             ),
@@ -88,7 +89,7 @@ class FastingScreen extends ConsumerWidget {
                       AppCard(
                         child: Row(
                           children: [
-                            Icon(Icons.event_repeat_rounded, color: AppColors.goldInk),
+                            Icon(PhosphorIconsRegular.calendarCheck, color: AppColors.goldInk),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Text('Kalan kaza orucu',
@@ -96,13 +97,13 @@ class FastingScreen extends ConsumerWidget {
                             ),
                             IconButton(
                               onPressed: () => ref.read(kazaProvider.notifier).set(kaza - 1),
-                              icon: Icon(Icons.remove_circle_outline_rounded, color: AppColors.goldInk),
+                              icon: Icon(PhosphorIconsRegular.minusCircle, color: AppColors.goldInk),
                             ),
                             Text('$kaza',
                                 style: AppTypography.display(size: 24, color: AppColors.goldInk)),
                             IconButton(
                               onPressed: () => ref.read(kazaProvider.notifier).set(kaza + 1),
-                              icon: Icon(Icons.add_circle_outline_rounded, color: AppColors.goldInk),
+                              icon: Icon(PhosphorIconsRegular.plusCircle, color: AppColors.goldInk),
                             ),
                           ],
                         ),
@@ -174,7 +175,7 @@ class _FastingCountdownState extends State<_FastingCountdown> {
         Text(label.toUpperCase(), style: AppTypography.eyebrow()),
         const SizedBox(height: 6),
         Text(hhmmss,
-            style: AppTypography.display(size: 44, color: AppColors.goldInk)
+            style: AppTypography.display(size: 36, color: AppColors.goldInk)
                 .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
       ],
     );

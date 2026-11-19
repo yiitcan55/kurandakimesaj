@@ -1,8 +1,10 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'app_icons.dart';
 
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
@@ -16,11 +18,20 @@ class AppHeader extends StatelessWidget {
     this.onBack,
     this.foreground,
     this.iconColor,
+    this.ornament = true,
+    this.illustration = false,
   });
 
   final String title;
   final Widget? trailing;
   final VoidCallback? onBack;
+
+  /// Başlık altına ince süs çizgisi ([OrnamentDivider]). Varsayılan açık:
+  /// tüm detay sayfaları Kur'an Okuma ile aynı başlık dilini taşır.
+  final bool ornament;
+
+  /// Sağ üstte soluk cami çizimi (dokunmaları engellemez).
+  final bool illustration;
 
   /// Başlık rengi. `null` → temanın krem başlığı (bugünkü davranış).
   ///
@@ -35,30 +46,187 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+    final row = Padding(
+      padding: EdgeInsets.fromLTRB(8, ornament ? 14 : 8, 16, 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           IconButton(
-            onPressed: onBack ?? () => context.pop(),
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+            // `go()` ile gelinen ekranda yığın boştur → blind `pop()`
+            // "There is nothing to pop" fırlatır ve geri tuşu ölü kalır.
+            onPressed:
+                onBack ??
+                () => context.canPop() ? context.pop() : context.go('/home'),
+            tooltip: 'Geri',
+            icon: Icon(
+              PhosphorIconsRegular.caretLeft,
+              size: 22,
+            ),
             color: iconColor ?? AppColors.goldInk,
           ),
+          const SizedBox(width: 4),
           Expanded(
-            child: Text(
-              title,
-              style: AppTypography.display(size: 24, color: foreground),
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.display(
+                    size: ornament ? 28 : 24,
+                    color: foreground,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (ornament) ...[
+                  const SizedBox(height: 6),
+                  const OrnamentDivider(width: 120),
+                ],
+              ],
             ),
           ),
           ?trailing,
         ],
       ),
     );
+    if (!illustration) return row;
+    return Stack(
+      children: [
+        const Positioned(
+          right: 0,
+          top: 0,
+          child: Illustration.mosqueHeader(width: 190),
+        ),
+        row,
+      ],
+    );
   }
 }
 
-/// Koyu yeşil gradyan + altın hairline kart.
+/// Başlık altı süs: iki yana incelen çizgi + ortada küçük eşkenar dörtgen.
+class OrnamentDivider extends StatelessWidget {
+  const OrnamentDivider({super.key, this.width = 140, this.color});
+  final double width;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      width: width,
+      height: 10,
+      child: CustomPaint(painter: _OrnamentPainter(color ?? AppColors.goldInk)),
+    ),
+  );
+}
+
+class _OrnamentPainter extends CustomPainter {
+  _OrnamentPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final cx = size.width / 2;
+    final line = Paint()
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        colors: [
+          color.withValues(alpha: 0),
+          color,
+          color,
+          color.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.35, 0.65, 1],
+      ).createShader(Offset.zero & size);
+    canvas.drawLine(Offset(0, cy), Offset(cx - 12, cy), line);
+    canvas.drawLine(Offset(cx + 12, cy), Offset(size.width, cy), line);
+    final dot = Paint()..color = color;
+    canvas.drawCircle(Offset(cx - 9, cy), 1.6, dot);
+    canvas.drawCircle(Offset(cx + 9, cy), 1.6, dot);
+    final diamond = Path()
+      ..moveTo(cx, cy - 4)
+      ..lineTo(cx + 4.5, cy)
+      ..lineTo(cx, cy + 4)
+      ..lineTo(cx - 4.5, cy)
+      ..close();
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_OrnamentPainter old) => old.color != color;
+}
+
+/// Yeşil tonlu yuvarlak kare içinde ikon (mockup'taki ikon kutuları).
+class IconTile extends StatelessWidget {
+  const IconTile({
+    super.key,
+    required this.icon,
+    this.size = 48,
+    this.iconSize,
+    this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final double size;
+  final double? iconSize;
+  final VoidCallback? onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.3);
+    final tile = Material(
+      color: AppColors.goldFaint,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(
+            icon,
+            size: iconSize ?? size * 0.5,
+            color: AppColors.goldInk,
+          ),
+        ),
+      ),
+    );
+    if (tooltip == null) return tile;
+    return Tooltip(message: tooltip!, child: tile);
+  }
+}
+
+/// Paketli soluk SVG çizimler (assets/illustrations). Dekoratif —
+/// ekran okuyucudan gizlenir, dokunma almaz.
+class Illustration extends StatelessWidget {
+  const Illustration._(this.asset, {this.width});
+  const Illustration.mosqueHeader({double? width})
+    : this._('assets/illustrations/mosque_header.svg', width: width);
+  const Illustration.mosqueFooter({double? width})
+    : this._('assets/illustrations/mosque_footer.svg', width: width);
+  const Illustration.quranOpen({double? width})
+    : this._('assets/illustrations/quran_open.svg', width: width);
+  const Illustration.emptyVideo({double? width})
+    : this._('assets/illustrations/empty_video.svg', width: width);
+
+  final String asset;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(child: SvgPicture.asset(asset, width: width)),
+  );
+}
+
+/// Beyaz kart + soluk yeşil kenarlık + çok hafif yeşil gölge.
 ///
 /// [onTap] verildiğinde basışta hafif ölçek-küçülme (~0.97) geri bildirimi
 /// uygulanır. "Hareketi azalt" açıkken bu efekt atlanır.
@@ -73,6 +241,8 @@ class AppCard extends StatefulWidget {
   State<AppCard> createState() => _AppCardState();
 }
 
+const _cardRadius = BorderRadius.all(Radius.circular(22));
+
 class _AppCardState extends State<AppCard> {
   bool _pressed = false;
 
@@ -85,22 +255,29 @@ class _AppCardState extends State<AppCard> {
   Widget build(BuildContext context) {
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final card = Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onTap,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        borderRadius: AppRadii.mdAll,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: AppColors.cardGradient,
-            borderRadius: AppRadii.mdAll,
-            border: Border.all(color: AppColors.line),
+    // Gölge Material'ın DIŞINDA: `Ink` içindeki gölge şekilsiz şeffaf
+    // Material'da köşelerde kare iz bırakıyordu.
+    final card = DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: _cardRadius,
+        boxShadow: AppColors.cardShadow,
+      ),
+      child: Material(
+        color: AppColors.emerald900,
+        shape: RoundedRectangleBorder(
+          borderRadius: _cardRadius,
+          side: BorderSide(color: AppColors.line, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          child: Padding(
+            padding: widget.padding ?? const EdgeInsets.all(18),
+            child: widget.child,
           ),
-          padding: widget.padding ?? const EdgeInsets.all(18),
-          child: widget.child,
         ),
       ),
     );
@@ -116,7 +293,7 @@ class _AppCardState extends State<AppCard> {
   }
 }
 
-/// Zümrüt→koyu gradyan, altın daire filigranlı hero kart (Günün Ayeti vb.).
+/// Beyaz→soluk yeşil hero kart, köşede soluk daire filigranı (Günün Ayeti vb.).
 class HeroCard extends StatelessWidget {
   const HeroCard({super.key, required this.child, this.height});
 
@@ -130,7 +307,8 @@ class HeroCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: AppColors.heroGradient,
         borderRadius: AppRadii.lgAll,
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: AppColors.line, width: 1.2),
+        boxShadow: AppColors.cardShadow,
       ),
       child: Stack(
         children: [
@@ -207,24 +385,33 @@ class _GoldChipState extends State<GoldChip> {
           // yazı ölçeği büyüyünce chip 48'i aşıp taşıyordu. minHeight taban
           // sağlar, tavan yoktur — metin büyürse chip birlikte büyür.
           constraints: const BoxConstraints(minHeight: 44),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+          // Seçili = soluk yeşil zemin + ince yeşil kenarlık (minimal). Dolu
+          // koyu yeşil, birden çok seçimde (ilgi alanları) ekranı ağırlaştırıyordu.
           decoration: BoxDecoration(
-            color: selected ? AppColors.gold : Colors.transparent,
+            color: selected ? AppColors.goldFaint : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected ? AppColors.gold : AppColors.line,
+              width: selected ? 1.4 : 1.2,
             ),
           ),
           child: AnimatedDefaultTextStyle(
             duration: AppDurations.fast,
             curve: AppDurations.easeOut,
             style: AppTypography.body(
-              size: 13.5,
-              weight: FontWeight.w600,
-              color: selected ? AppColors.onGold : AppColors.cream2,
+              size: 13,
+              weight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? AppColors.goldInk : AppColors.cream2,
             ),
-            child: Text(widget.label),
+            // `Container.alignment` YERİNE Align(width/heightFactor: 1): alignment
+            // Container'ı gelen maxWidth'e büyütüyordu → `Wrap` içinde her
+            // chip tam genişlik dev bir butona dönüyordu (Ayarlar).
+            child: Align(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(widget.label),
+            ),
           ),
         ),
       ),
@@ -254,8 +441,8 @@ class AyetFrame extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
       decoration: BoxDecoration(
         borderRadius: AppRadii.mdAll,
-        border: Border.all(color: AppColors.goldFaint),
-        color: AppColors.gold.withValues(alpha: 0.04),
+        border: Border.all(color: AppColors.line),
+        color: AppColors.goldFaint,
       ),
       child: Directionality(
         textDirection: TextDirection.rtl,
@@ -293,17 +480,17 @@ class AyetActionBar extends StatelessWidget {
       child: Row(
         children: [
           _AyetAction(
-            icon: Icons.menu_book_rounded,
+            icon: PhosphorIconsRegular.bookOpen,
             label: 'Anla',
             onTap: onUnderstand,
           ),
           _AyetAction(
-            icon: Icons.edit_note_rounded,
+            icon: PhosphorIconsRegular.notePencil,
             label: 'Düşün',
             onTap: onReflect,
           ),
           _AyetAction(
-            icon: Icons.ios_share_rounded,
+            icon: PhosphorIconsRegular.export,
             label: 'Paylaş',
             onTap: onShare,
           ),
@@ -381,10 +568,6 @@ Future<void> showReflectionSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.emerald850,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
     builder: (_) => _ReflectionSheet(reference: reference, onSave: onSave),
   );
 }
@@ -485,7 +668,7 @@ class _ReflectionSheetState extends State<_ReflectionSheet> {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.bookmark_add_rounded, size: 18),
+              icon: const Icon(PhosphorIconsRegular.bookmarkSimple, size: 18),
               label: Text(_saving ? 'Kaydediliyor…' : 'Koleksiyona kaydet'),
             ),
           ),
@@ -522,10 +705,35 @@ class SectionLabel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (eyebrow != null) ...[
-                Text(eyebrow!.toUpperCase(), style: AppTypography.eyebrow()),
-                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    // Flexible: büyük yazı ölçeğinde (1.3×, 360 dp) uzun
+                    // eyebrow çizgiyle birlikte satırı taşırıyordu.
+                    Flexible(
+                      child: Text(
+                        eyebrow!.toUpperCase(),
+                        style: AppTypography.eyebrow(),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              AppColors.goldInk.withValues(alpha: 0.35),
+                              AppColors.goldInk.withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
               ],
-              Text(title, style: AppTypography.display(size: 24)),
+              Text(title, style: AppTypography.display(size: 26)),
             ],
           ),
         ),
@@ -563,7 +771,7 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 54, color: iconColor ?? AppColors.goldFaint),
+          Icon(icon, size: 44, color: iconColor ?? AppColors.goldInk.withValues(alpha: 0.35)),
           const SizedBox(height: 16),
           Text(
             message,
@@ -594,7 +802,7 @@ class AnimatedCounter extends StatelessWidget {
         v.round().toString(),
         style:
             (style ?? AppTypography.display(size: 48, color: AppColors.goldInk))
-            .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
       ),
     );
   }
@@ -634,7 +842,7 @@ class FeaturePlaceholder extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
-    this.icon = Icons.auto_awesome,
+    this.icon = PhosphorIconsRegular.sparkle,
   });
 
   final String title;
@@ -655,7 +863,7 @@ class FeaturePlaceholder extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 64, color: AppColors.goldInk)
+                    IconTile(icon: icon, size: 64, iconSize: 30)
                         .animate()
                         .fadeIn(duration: AppDurations.slow)
                         .scale(begin: const Offset(0.8, 0.8)),
@@ -709,11 +917,11 @@ class CenteredScrollBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, c) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: c.maxHeight),
-            child: builder(context, c.maxHeight),
-          ),
-        ),
-      );
+    builder: (context, c) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: c.maxHeight),
+        child: builder(context, c.maxHeight),
+      ),
+    ),
+  );
 }

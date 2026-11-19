@@ -4,7 +4,18 @@
 > ve `lib/ui/core/widgets.dart`. Bu doküman o token'ların **özetidir** — yeni token
 > eklerken önce kodu güncelle, sonra burayı eşitle. Değer ihtilafında **kod kazanır**.
 
-Estetik: **zümrüt + altın + sıcak krem**, koyu/manevi, editoryal serif başlık.
+Estetik (2026-11-18'den itibaren): **beyaz zemin + koyu yeşil vurgu**, yalnız
+AÇIK tema. Beyaz kartlar + soluk yeşil kenarlık (`line` `#DCE9D6`) + çok hafif
+yeşil gölge (`cardShadow`), yeşil tonlu ikon kutuları (`IconTile`, `goldFaint`
+`#EDF4EA`), kalın serif başlık (Cormorant w700) + süs çizgisi (`OrnamentDivider`),
+soluk SVG cami/Kur'an çizimleri (`Illustration`, `assets/illustrations/`),
+Phosphor ikonları (`lib/ui/core/app_icons.dart`, fontlar `assets/fonts/phosphor/`).
+
+> **Tarihsel adlar:** `gold*` belirteçleri artık YEŞİL (`gold #2E7A17`,
+> `goldSoft #1F5E1A`, `goldInk #1F5E1A`, `onGold #FFFFFF`); `emerald950/900`
+> beyaz zemin/kart, `cream*` koyu metin. Adlar 300+ çağrı yeri değişmesin diye
+> korundu. Aşağıdaki tablolardaki "koyu" sütunu artık ulaşılmaz (tema seçimi
+> kaldırıldı). Değer ihtilafında `app_colors.dart` kazanır.
 İlke: yapay-zekâ-slop'tan kaçın (gerçek tipografi, özgün palet, mor-gradyan/ikon-daire
 ızgarası yok); her yerde doğru RTL Arapça; dürüst çevrimdışı degradasyon.
 

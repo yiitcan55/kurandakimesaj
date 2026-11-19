@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../ui/core/app_icons.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../data/device_services.dart';
@@ -96,14 +97,13 @@ class QuranPlayback {
     List<int>? ayahNumbers,
     int? index,
     bool? playing,
-  }) =>
-      QuranPlayback(
-        surahNumber: surahNumber ?? this.surahNumber,
-        surahName: surahName ?? this.surahName,
-        ayahNumbers: ayahNumbers ?? this.ayahNumbers,
-        index: index ?? this.index,
-        playing: playing ?? this.playing,
-      );
+  }) => QuranPlayback(
+    surahNumber: surahNumber ?? this.surahNumber,
+    surahName: surahName ?? this.surahName,
+    ayahNumbers: ayahNumbers ?? this.ayahNumbers,
+    index: index ?? this.index,
+    playing: playing ?? this.playing,
+  );
 }
 
 /// Tilavet ViewModel'ı — ayetleri sırayla çalar; bittiğinde otomatik sonraki
@@ -192,7 +192,8 @@ class QuranPlayerController extends Notifier<QuranPlayback> {
 
 final quranPlayerProvider =
     NotifierProvider<QuranPlayerController, QuranPlayback>(
-        QuranPlayerController.new);
+      QuranPlayerController.new,
+    );
 
 class QuranScreen extends ConsumerStatefulWidget {
   const QuranScreen({super.key});
@@ -207,64 +208,75 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
   String _query = '';
   _SurahFilter _filter = _SurahFilter.all;
 
+  /// Bir kez kurulur: eskiden her build'de (aramada her tuşta) yeni drift
+  /// stream'ine yeniden abone olunuyordu.
+  late final Stream<List<int>> _favoriteIds = ref
+      .read(favoritesServiceProvider)
+      .watchFavoriteIds();
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(surahsProvider);
-    final favoriteIds = ref
-        .watch(favoritesServiceProvider)
-        .watchFavoriteIds();
+    final favoriteIds = _favoriteIds;
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppHeader(title: 'Kur\'an Okuma'),
+            const AppHeader(
+              title: 'Kur\'an Okuma',
+              ornament: true,
+              illustration: true,
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v.toLowerCase()),
-                decoration: InputDecoration(
-                  hintText: 'Sure ara…',
-                  prefixIcon:
-                      Icon(Icons.search_rounded, color: AppColors.goldInk),
+                style: AppTypography.body(size: 16, color: AppColors.cream),
+                decoration: const InputDecoration(
+                  hintText: 'Sure ara...',
+                  prefixIcon: Padding(
+                    padding: EdgeInsets.only(left: 16, right: 10),
+                    child: Icon(PhosphorIconsRegular.magnifyingGlass, size: 20),
+                  ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               child: SegmentedButton<_SurahFilter>(
-                segments: const [
+                showSelectedIcon: false,
+                segments: [
                   ButtonSegment(
                     value: _SurahFilter.all,
-                    label: Text('Tüm Sureler'),
-                    icon: Icon(Icons.menu_book_rounded),
+                    label: const Text('Tüm Sureler'),
+                    icon: Icon(
+                      _filter == _SurahFilter.all
+                          ? PhosphorIconsBold.check
+                          : PhosphorIconsRegular.bookOpen,
+                    ),
                   ),
                   ButtonSegment(
                     value: _SurahFilter.favorites,
-                    label: Text('Favoriler'),
-                    icon: Icon(Icons.star_rounded),
+                    label: const Text('Favoriler'),
+                    icon: Icon(
+                      _filter == _SurahFilter.favorites
+                          ? PhosphorIconsBold.check
+                          : PhosphorIconsRegular.star,
+                    ),
                   ),
                 ],
                 selected: {_filter},
                 onSelectionChanged: (s) => setState(() => _filter = s.first),
-                style: ButtonStyle(
-                  foregroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? AppColors.onGold
-                        : AppColors.muted,
-                  ),
-                  backgroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? AppColors.gold
-                        : Colors.transparent,
-                  ),
-                ),
               ),
             ),
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: Icons.error_outline_rounded, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (surahs) {
                   return StreamBuilder<List<int>>(
                     stream: favoriteIds,
@@ -274,10 +286,12 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
                       var list = _query.isEmpty
                           ? surahs
                           : surahs
-                              .where((s) =>
-                                  s.nameTr.toLowerCase().contains(_query) ||
-                                  s.number.toString() == _query)
-                              .toList();
+                                .where(
+                                  (s) =>
+                                      s.nameTr.toLowerCase().contains(_query) ||
+                                      s.number.toString() == _query,
+                                )
+                                .toList();
                       if (_filter == _SurahFilter.favorites) {
                         list = list
                             .where((s) => favIds.contains(s.number))
@@ -285,8 +299,9 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
                       }
                       if (list.isEmpty && _filter == _SurahFilter.favorites) {
                         return const EmptyState(
-                          icon: Icons.star_border_rounded,
-                          message: 'Henüz favori sure eklemediniz.\nSure listesinde yıldız simgesine dokunun.',
+                          icon: PhosphorIconsRegular.star,
+                          message:
+                              'Henüz favori sure eklemediniz.\nSure listesinde yıldız simgesine dokunun.',
                         );
                       }
                       return ListView.builder(
@@ -296,8 +311,9 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
                           final s = list[i];
                           final isFav = favIds.contains(s.number);
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.only(bottom: 12),
                             child: AppCard(
+                              padding: const EdgeInsets.fromLTRB(16, 16, 6, 16),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => SurahReaderScreen(surah: s),
@@ -305,36 +321,80 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  SizedBox(
-                                    width: 40,
-                                    child: Text('${s.number}',
-                                        textAlign: TextAlign.center,
-                                        style: AppTypography.display(size: 20, color: AppColors.goldInk)),
+                                  Container(
+                                    width: 42,
+                                    height: 42,
+                                    alignment: Alignment.center,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.goldFaint,
+                                      borderRadius: AppRadii.smAll,
+                                    ),
+                                    child: Text(
+                                      '${s.number}',
+                                      style: AppTypography.display(
+                                        size: 20,
+                                        color: AppColors.goldInk,
+                                      ),
+                                    ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  Container(
+                                    width: 1,
+                                    height: 38,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    color: AppColors.line,
+                                  ),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text(s.nameTr,
-                                            style: AppTypography.body(
-                                                size: 16, weight: FontWeight.w600, color: AppColors.cream)),
-                                        Text('${s.meaning} · ${s.ayahCount} ayet · ${s.revelation}',
-                                            style: AppTypography.body(size: 12, color: AppColors.muted)),
+                                        Text(
+                                          s.nameTr,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.display(
+                                            size: 21,
+                                            color: AppColors.cream,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${s.meaning} · ${s.ayahCount} ayet · ${s.revelation}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.body(
+                                            size: 12.5,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
                                   Directionality(
                                     textDirection: TextDirection.rtl,
-                                    child: Text(s.nameArabic, style: arabicStyle(size: 22)),
+                                    child: Text(
+                                      s.nameArabic,
+                                      style: arabicStyle(
+                                        size: 24,
+                                        color: AppColors.goldInk,
+                                      ),
+                                    ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 2),
                                   IconButton(
                                     icon: Icon(
-                                      isFav ? Icons.star_rounded : Icons.star_border_rounded,
-                                      color: isFav ? AppColors.goldInk : AppColors.muted,
+                                      isFav
+                                          ? PhosphorIconsFill.star
+                                          : PhosphorIconsRegular.star,
+                                      color: isFav
+                                          ? AppColors.goldInk
+                                          : AppColors.cream2,
                                     ),
-                                    tooltip: isFav ? 'Favorilerden çıkar' : 'Favorilere ekle',
+                                    tooltip: isFav
+                                        ? 'Favorilerden çıkar'
+                                        : 'Favorilere ekle',
                                     onPressed: () => ref
                                         .read(favoritesServiceProvider)
                                         .toggleFavorite(s.number),
@@ -397,7 +457,8 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   /// [index]: hedefin ayet listesindeki sırası, [total]: ayet sayısı.
   void _scrollToInitial(int index, int total) {
     if (_didScroll || widget.initialAyah == null || index < 0) return;
-    _didScroll = true; // tek seferlik: sonraki build'ler zinciri yeniden başlatmasın
+    _didScroll =
+        true; // tek seferlik: sonraki build'ler zinciri yeniden başlatmasın
     _scrollToTarget(index / total, 0);
   }
 
@@ -418,10 +479,12 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
         WidgetsBinding.instance.scheduleFrame();
         return;
       }
-      Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 450),
-          curve: Curves.easeOutCubic,
-          alignment: 0.12);
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOutCubic,
+        alignment: 0.12,
+      );
       setState(() => _highlight = true);
       Future.delayed(const Duration(milliseconds: 1900), () {
         if (mounted) setState(() => _highlight = false);
@@ -470,23 +533,28 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
               foreground: fg,
               iconColor: ink,
               trailing: IconButton(
-                icon: Icon(_sepia ? Icons.dark_mode_rounded : Icons.wb_sunny_rounded,
-                    color: ink),
+                tooltip: _sepia ? 'Normal mod' : 'Sepya modu',
+                icon: Icon(
+                  _sepia ? PhosphorIconsRegular.moon : PhosphorIconsRegular.sun,
+                  color: ink,
+                ),
                 onPressed: () => setState(() => _sepia = !_sepia),
               ),
             ),
             Expanded(
               child: async.when(
-                loading: () => Center(child: CircularProgressIndicator(color: ink)),
+                loading: () =>
+                    Center(child: CircularProgressIndicator(color: ink)),
                 error: (e, _) => EmptyState(
-                    icon: Icons.error_outline_rounded,
-                    message: '$e',
-                    color: sub,
-                    iconColor: faint),
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                  color: sub,
+                  iconColor: faint,
+                ),
                 data: (ayahs) {
                   if (ayahs.isEmpty) {
                     return EmptyState(
-                      icon: Icons.menu_book_rounded,
+                      icon: PhosphorIconsRegular.bookOpen,
                       message:
                           '${s.nameTr} suresinin metni bu sürümde henüz paketlenmedi.\nKısa ve meşhur sureler okunmaya hazır.',
                       color: sub,
@@ -495,7 +563,9 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                   }
                   final ayahNumbers = [for (final a in ayahs) a.numberInSurah];
                   _scrollToInitial(
-                    ayahs.indexWhere((a) => a.numberInSurah == widget.initialAyah),
+                    ayahs.indexWhere(
+                      (a) => a.numberInSurah == widget.initialAyah,
+                    ),
                     ayahs.length,
                   ); // veri hazır → hedef ayete kaydır
                   return ListView(
@@ -507,41 +577,46 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                           padding: const EdgeInsets.only(bottom: 18),
                           child: Directionality(
                             textDirection: TextDirection.rtl,
-                            child: Text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                                textAlign: TextAlign.center,
-                                style: arabicStyle(size: 24, color: ink)),
+                            child: Text(
+                              'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                              textAlign: TextAlign.center,
+                              style: arabicStyle(size: 24, color: ink),
+                            ),
                           ),
                         ),
                       for (var i = 0; i < ayahs.length; i++)
-                        Builder(builder: (_) {
-                          final isTarget = ayahs[i].numberInSurah == widget.initialAyah;
-                          final tile = _AyahTile(
-                            surah: s,
-                            ayah: ayahs[i],
-                            index: i,
-                            ayahNumbers: ayahNumbers,
-                            fg: fg,
-                            ink: ink,
-                            faint: faint,
-                            line: line,
-                          );
-                          if (!isTarget) return tile;
-                          // Hedef ayet: kaydırma anahtarı + solup giden vurgu.
-                          // Sabit `gold` burada işe yaramaz: sepya zemininde de,
-                          // açık temada da fark edilmeyecek kadar soluk kalıyor.
-                          return AnimatedContainer(
-                            key: _targetKey,
-                            duration: AppDurations.slow,
-                            curve: Curves.easeOut,
-                            decoration: BoxDecoration(
-                              color: _highlight
-                                  ? ink.withValues(alpha: 0.14)
-                                  : Colors.transparent,
-                              borderRadius: AppRadii.mdAll,
-                            ),
-                            child: tile,
-                          );
-                        }),
+                        Builder(
+                          builder: (_) {
+                            final isTarget =
+                                ayahs[i].numberInSurah == widget.initialAyah;
+                            final tile = _AyahTile(
+                              surah: s,
+                              ayah: ayahs[i],
+                              index: i,
+                              ayahNumbers: ayahNumbers,
+                              fg: fg,
+                              ink: ink,
+                              faint: faint,
+                              line: line,
+                            );
+                            if (!isTarget) return tile;
+                            // Hedef ayet: kaydırma anahtarı + solup giden vurgu.
+                            // Sabit `gold` burada işe yaramaz: sepya zemininde de,
+                            // açık temada da fark edilmeyecek kadar soluk kalıyor.
+                            return AnimatedContainer(
+                              key: _targetKey,
+                              duration: AppDurations.slow,
+                              curve: Curves.easeOut,
+                              decoration: BoxDecoration(
+                                color: _highlight
+                                    ? ink.withValues(alpha: 0.14)
+                                    : Colors.transparent,
+                                borderRadius: AppRadii.mdAll,
+                              ),
+                              child: tile,
+                            );
+                          },
+                        ),
                     ],
                   );
                 },
@@ -616,19 +691,25 @@ class _TilawahBar extends ConsumerWidget {
                           activeTrackColor: track,
                           inactiveTrackColor: line,
                           thumbColor: track,
-                          overlayShape:
-                              const RoundSliderOverlayShape(overlayRadius: 14),
-                          thumbShape:
-                              const RoundSliderThumbShape(enabledThumbRadius: 6),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 14,
+                          ),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
+                          ),
                         ),
                         child: Slider(
                           value: maxMs <= 0
                               ? 0
-                              : pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble(),
+                              : pos.inMilliseconds
+                                    .clamp(0, dur.inMilliseconds)
+                                    .toDouble(),
                           max: maxMs <= 0 ? 1 : maxMs,
                           onChanged: maxMs <= 0
                               ? null
-                              : (v) => player.seek(Duration(milliseconds: v.round())),
+                              : (v) => player.seek(
+                                  Duration(milliseconds: v.round()),
+                                ),
                         ),
                       ),
                       Padding(
@@ -636,10 +717,14 @@ class _TilawahBar extends ConsumerWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(_fmt(pos),
-                                style: AppTypography.body(size: 11, color: sub)),
-                            Text(_fmt(dur),
-                                style: AppTypography.body(size: 11, color: sub)),
+                            Text(
+                              _fmt(pos),
+                              style: AppTypography.body(size: 11, color: sub),
+                            ),
+                            Text(
+                              _fmt(dur),
+                              style: AppTypography.body(size: 11, color: sub),
+                            ),
                           ],
                         ),
                       ),
@@ -652,41 +737,54 @@ class _TilawahBar extends ConsumerWidget {
           Row(
             children: [
               SizedBox(
-                width: 64,
-                child: Text('Ayet ${pb.currentAyah}/${pb.total}',
-                    style: AppTypography.body(size: 12, color: fg)),
+                width: 72,
+                child: Text(
+                  'Ayet ${pb.currentAyah}/${pb.total}',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: AppTypography.body(size: 12, color: fg),
+                ),
               ),
               const Spacer(),
               IconButton(
-                iconSize: 34,
-                icon: Icon(Icons.skip_previous_rounded,
-                    color: pb.hasPrev ? ink : sub),
+                iconSize: 26,
+                tooltip: 'Önceki ayet',
+                icon: Icon(
+                  PhosphorIconsFill.skipBack,
+                  color: pb.hasPrev ? ink : sub,
+                ),
                 onPressed: pb.hasPrev ? ctrl.previous : null,
               ),
               IconButton(
-                iconSize: 48,
+                iconSize: 40,
+                tooltip: pb.playing ? 'Duraklat' : 'Oynat',
                 icon: Icon(
                   pb.playing
-                      ? Icons.pause_circle_filled_rounded
-                      : Icons.play_circle_fill_rounded,
+                      ? PhosphorIconsFill.pauseCircle
+                      : PhosphorIconsFill.playCircle,
                   color: ink,
                 ),
                 onPressed: ctrl.toggle,
               ),
               IconButton(
-                iconSize: 34,
-                icon: Icon(Icons.skip_next_rounded,
-                    color: pb.hasNext ? ink : sub),
+                iconSize: 26,
+                tooltip: 'Sonraki ayet',
+                icon: Icon(
+                  PhosphorIconsFill.skipForward,
+                  color: pb.hasNext ? ink : sub,
+                ),
                 onPressed: pb.hasNext ? ctrl.next : null,
               ),
               const Spacer(),
               SizedBox(
-                width: 64,
+                width: 72,
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: IconButton(
                     iconSize: 22,
-                    icon: Icon(Icons.close_rounded, color: sub),
+                    tooltip: 'Kapat',
+                    icon: Icon(PhosphorIconsRegular.x, color: sub),
                     onPressed: ctrl.stop,
                   ),
                 ),
@@ -745,30 +843,41 @@ class _AyahTile extends ConsumerWidget {
                 height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  // `gold`/`onGold` sabit marka çifti — her zemin üstünde 8.9:1.
-                  color: isCurrent ? AppColors.gold : faint,
+                  // `ink` = normalde marka yeşili, sepyada kahve mürekkep → rozet
+                  // sepya sayfada yeşil halka gibi sırıtmaz. Beyaz rakam her iki
+                  // `ink` üstünde ≥6:1.
+                  color: isCurrent ? ink : faint,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.gold),
+                  border: Border.all(color: ink),
                 ),
-                child: Text('${ayah.numberInSurah}',
-                    style: AppTypography.body(
-                        size: 12,
-                        weight: FontWeight.w700,
-                        color: isCurrent ? AppColors.onGold : ink)),
+                child: Text(
+                  '${ayah.numberInSurah}',
+                  style: AppTypography.body(
+                    size: 12,
+                    weight: FontWeight.w700,
+                    color: isCurrent ? Colors.white : ink,
+                  ),
+                ),
               ),
               const Spacer(),
               IconButton(
+                tooltip: isCurrent && pb.playing ? 'Duraklat' : 'Ayeti dinle',
                 icon: Icon(
                   isCurrent && pb.playing
-                      ? Icons.pause_circle_outline_rounded
-                      : Icons.play_circle_outline_rounded,
+                      ? PhosphorIconsRegular.pauseCircle
+                      : PhosphorIconsRegular.playCircle,
                   color: ink,
                 ),
                 onPressed: () => isCurrent
                     ? ref.read(quranPlayerProvider.notifier).toggle()
                     : ref
-                        .read(quranPlayerProvider.notifier)
-                        .playAt(surah.number, surah.nameTr, ayahNumbers, index),
+                          .read(quranPlayerProvider.notifier)
+                          .playAt(
+                            surah.number,
+                            surah.nameTr,
+                            ayahNumbers,
+                            index,
+                          ),
               ),
               Consumer(
                 builder: (context, ref, _) {
@@ -776,8 +885,8 @@ class _AyahTile extends ConsumerWidget {
                   return IconButton(
                     icon: Icon(
                       tts.isSpeaking
-                          ? Icons.stop_circle_outlined
-                          : Icons.volume_up_rounded,
+                          ? PhosphorIconsRegular.stopCircle
+                          : PhosphorIconsRegular.speakerHigh,
                       // `colorScheme.primary` = sabit `gold`; sepya zemininde
                       // 1.66:1 kalıyordu. Satırdaki diğer ikonlarla aynı ton.
                       color: ink,
@@ -794,9 +903,12 @@ class _AyahTile extends ConsumerWidget {
                 },
               ),
               IconButton(
-                icon: Icon(Icons.bookmark_add_outlined, color: ink),
+                tooltip: 'Koleksiyona kaydet',
+                icon: Icon(PhosphorIconsRegular.bookmarkSimple, color: ink),
                 onPressed: () async {
-                  await ref.read(collectionsRepositoryProvider).add(
+                  await ref
+                      .read(collectionsRepositoryProvider)
+                      .add(
                         reference: '${surah.nameTr}, ${ayah.numberInSurah}',
                         arabic: ayah.arabic,
                         meal: ayah.meal,
@@ -812,12 +924,20 @@ class _AyahTile extends ConsumerWidget {
           const SizedBox(height: 8),
           Directionality(
             textDirection: TextDirection.rtl,
-            child: Text(ayah.arabic,
-                textAlign: TextAlign.right, style: arabicStyle(size: 28, color: ink)),
+            child: Text(
+              ayah.arabic,
+              textAlign: TextAlign.right,
+              style: arabicStyle(size: 28, color: ink),
+            ),
           ),
           const SizedBox(height: 12),
           Text(ayah.meal, style: AppTypography.body(size: 16, color: fg)),
-          AyahNote(surah: surah.number, ayah: ayah.numberInSurah, fg: fg, ink: ink),
+          AyahNote(
+            surah: surah.number,
+            ayah: ayah.numberInSurah,
+            fg: fg,
+            ink: ink,
+          ),
           const SizedBox(height: 12),
           Divider(color: line),
         ],

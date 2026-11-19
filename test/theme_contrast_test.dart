@@ -42,9 +42,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   // Global palet testler arası sızmasın.
-  tearDown(() => AppColors.brightness = Brightness.dark);
+  tearDown(() => AppColors.brightness = Brightness.light);
 
-  for (final brightness in Brightness.values) {
+  // Uygulama yalnız açık temada çalışır (2026-11-18); koyu palet ulaşılmaz.
+  for (final brightness in const [Brightness.light]) {
     group('${brightness.name} tema', () {
       setUp(() => AppColors.brightness = brightness);
 

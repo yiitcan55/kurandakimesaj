@@ -184,8 +184,8 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
                         child: Row(
                           children: [
                             Container(
-                              width: 52,
-                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              constraints: const BoxConstraints(minWidth: 52),
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                               decoration: BoxDecoration(
                                 color: AppColors.goldFaint,
                                 borderRadius: AppRadii.smAll,
