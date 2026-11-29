@@ -44,37 +44,53 @@ class EsmaScreen extends ConsumerWidget {
                   itemBuilder: (context, i) {
                     final e = names[i];
                     return AppCard(
-                      onTap: () => _showDetail(context, e),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Directionality(
-                            textDirection: TextDirection.rtl,
-                            // clip uzun isimleri ("مالك الملك") kesiyordu → sığdır.
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(e.arabic,
-                                  maxLines: 1,
-                                  style: arabicStyle(size: 30).copyWith(height: 1.35)),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(e.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.body(
-                                  size: 14, weight: FontWeight.w700, color: AppColors.cream)),
-                          const SizedBox(height: 2),
-                          Flexible(
-                            child: Text(e.meaning,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
+                          onTap: () => _showDetail(context, e),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Directionality(
+                                textDirection: TextDirection.rtl,
+                                // clip uzun isimleri ("مالك الملك") kesiyordu → sığdır.
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    e.arabic,
+                                    maxLines: 1,
+                                    style: arabicStyle(
+                                      size: 30,
+                                    ).copyWith(height: 1.35),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                e.name,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.body(size: 11.5, color: AppColors.muted)),
+                                style: AppTypography.body(
+                                  size: 14,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.cream,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Flexible(
+                                child: Text(
+                                  e.meaning,
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.body(
+                                    size: 11.5,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ).animate(delay: ((i < 12 ? i : 12) * 18).ms).fadeIn(duration: AppDurations.fast);
+                        )
+                        .animate(delay: ((i < 12 ? i : 12) * 18).ms)
+                        .fadeIn(duration: AppDurations.fast);
                   },
                 ),
               ),
@@ -102,9 +118,11 @@ class EsmaScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(e.name, style: AppTypography.display(size: 24)),
             const SizedBox(height: 8),
-            Text(e.meaning,
-                textAlign: TextAlign.center,
-                style: AppTypography.body(size: 16, color: AppColors.cream2)),
+            Text(
+              e.meaning,
+              textAlign: TextAlign.center,
+              style: AppTypography.body(size: 16, color: AppColors.cream2),
+            ),
           ],
         ),
       ),

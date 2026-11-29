@@ -13,8 +13,18 @@ import '../../ui/core/widgets.dart';
 
 /// Hicri ay adları (Türkçe).
 const List<String> _kHijriMonths = [
-  'Muharrem', 'Safer', 'Rebiülevvel', 'Rebiülahir', 'Cemaziyelevvel',
-  'Cemaziyelahir', 'Recep', 'Şaban', 'Ramazan', 'Şevval', 'Zilkade', 'Zilhicce',
+  'Muharrem',
+  'Safer',
+  'Rebiülevvel',
+  'Rebiülahir',
+  'Cemaziyelevvel',
+  'Cemaziyelahir',
+  'Recep',
+  'Şaban',
+  'Ramazan',
+  'Şevval',
+  'Zilkade',
+  'Zilhicce',
 ];
 
 class _HolyDay {
@@ -27,14 +37,24 @@ class _HolyDay {
 /// Sabit hicri tarihli dini günler — (ay, gün, ad, açıklama).
 const List<(int, int, String, String)> _kFixed = [
   (1, 1, 'Hicri Yılbaşı', 'Muharrem ayının ilk günü, hicri yılın başlangıcı.'),
-  (1, 10, 'Aşure Günü', 'Muharrem\'in 10. günü; oruç tutmanın faziletli olduğu gün.'),
+  (
+    1,
+    10,
+    'Aşure Günü',
+    'Muharrem\'in 10. günü; oruç tutmanın faziletli olduğu gün.',
+  ),
   (3, 12, 'Mevlid Kandili', 'Peygamber Efendimizin (s.a.v.) doğum gecesi.'),
   (7, 27, 'Mirac Kandili', 'İsra ve Mirac mucizesinin gerçekleştiği gece.'),
   (8, 15, 'Berat Kandili', 'Günahların affı için dua edilen mübarek gece.'),
   (9, 1, 'Ramazan Başlangıcı', 'On bir ayın sultanı Ramazan ayının ilk günü.'),
   (9, 27, 'Kadir Gecesi', 'Bin aydan hayırlı, Kur\'an\'ın indirildiği gece.'),
   (10, 1, 'Ramazan Bayramı', 'Şevval ayının ilk günü; Ramazan Bayramı.'),
-  (12, 9, 'Arefe Günü', 'Kurban Bayramı\'ndan önceki gün; duaların kabul olduğu gün.'),
+  (
+    12,
+    9,
+    'Arefe Günü',
+    'Kurban Bayramı\'ndan önceki gün; duaların kabul olduğu gün.',
+  ),
   (12, 10, 'Kurban Bayramı', 'Zilhicce\'nin 10. günü; Kurban Bayramı.'),
 ];
 
@@ -69,8 +89,11 @@ List<_HolyDay> _upcoming() {
 
   final list = <_HolyDay>[
     for (final f in _kFixed) _HolyDay(f.$3, nextOf(f.$1, f.$2), f.$4),
-    _HolyDay('Regaib Kandili', regaib(),
-        'Üç ayların başlangıcı; Recep ayının ilk Cuma gecesi.'),
+    _HolyDay(
+      'Regaib Kandili',
+      regaib(),
+      'Üç ayların başlangıcı; Recep ayının ilk Cuma gecesi.',
+    ),
   ]..sort((a, b) => a.date.compareTo(b.date));
   return list;
 }
@@ -114,7 +137,9 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
       // 1 gün önce, saat 20:00
       await svc.scheduleOnce(
         id: 100 + i,
-        dateTime: day.date.subtract(const Duration(days: 1)).copyWith(hour: 20, minute: 0),
+        dateTime: day.date
+            .subtract(const Duration(days: 1))
+            .copyWith(hour: 20, minute: 0),
         title: '${day.name} Yaklaşıyor',
         body: 'Yarın ${day.name}. Hayırlı kandiller dileriz.',
       );
@@ -133,10 +158,13 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
     final now = DateTime.now();
     final cal = HijriCalendar();
     cal.gregorianToHijri(now.year, now.month, now.day);
-    final hijriToday = '${cal.hDay} ${_kHijriMonths[cal.hMonth - 1]} ${cal.hYear}';
+    final hijriToday =
+        '${cal.hDay} ${_kHijriMonths[cal.hMonth - 1]} ${cal.hYear}';
     final days = _upcoming();
     final next = days.first;
-    final daysToNext = next.date.difference(DateTime(now.year, now.month, now.day)).inDays;
+    final daysToNext = next.date
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
 
     return Scaffold(
       body: SafeArea(
@@ -154,13 +182,25 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
                       children: [
                         Text('BUGÜN (HİCRİ)', style: AppTypography.eyebrow()),
                         const SizedBox(height: 8),
-                        Text(hijriToday, style: AppTypography.display(size: 30)),
-                        const SizedBox(height: 14),
-                        Text('Yaklaşan: ${next.name}',
-                            style: AppTypography.body(size: 15, color: AppColors.cream)),
                         Text(
-                            '$daysToNext gün kaldı · ${DateFormat('d MMMM yyyy', 'tr').format(next.date)}',
-                            style: AppTypography.body(size: 13, color: AppColors.goldInk)),
+                          hijriToday,
+                          style: AppTypography.display(size: 30),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Yaklaşan: ${next.name}',
+                          style: AppTypography.body(
+                            size: 15,
+                            color: AppColors.cream,
+                          ),
+                        ),
+                        Text(
+                          '$daysToNext gün kaldı · ${DateFormat('d MMMM yyyy', 'tr').format(next.date)}',
+                          style: AppTypography.body(
+                            size: 13,
+                            color: AppColors.goldInk,
+                          ),
+                        ),
                       ],
                     ),
                   ).animate().fadeIn(duration: AppDurations.normal),
@@ -175,7 +215,10 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const SectionLabel(title: 'Yaklaşan Mübarek Günler', eyebrow: 'Takvim'),
+                  const SectionLabel(
+                    title: 'Yaklaşan Mübarek Günler',
+                    eyebrow: 'Takvim',
+                  ),
                   const SizedBox(height: 12),
                   for (final d in days)
                     Padding(
@@ -185,19 +228,30 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
                           children: [
                             Container(
                               constraints: const BoxConstraints(minWidth: 52),
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.goldFaint,
                                 borderRadius: AppRadii.smAll,
                               ),
                               child: Column(
                                 children: [
-                                  Text(DateFormat('d').format(d.date),
-                                      style: AppTypography.display(
-                                          size: 22, color: AppColors.goldInk)),
-                                  Text(DateFormat('MMM', 'tr').format(d.date),
-                                      style:
-                                          AppTypography.body(size: 11, color: AppColors.muted)),
+                                  Text(
+                                    DateFormat('d').format(d.date),
+                                    style: AppTypography.display(
+                                      size: 22,
+                                      color: AppColors.goldInk,
+                                    ),
+                                  ),
+                                  Text(
+                                    DateFormat('MMM', 'tr').format(d.date),
+                                    style: AppTypography.body(
+                                      size: 11,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -206,15 +260,22 @@ class _HolyDaysScreenState extends ConsumerState<HolyDaysScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(d.name,
-                                      style: AppTypography.body(
-                                          size: 16,
-                                          weight: FontWeight.w600,
-                                          color: AppColors.cream)),
+                                  Text(
+                                    d.name,
+                                    style: AppTypography.body(
+                                      size: 16,
+                                      weight: FontWeight.w600,
+                                      color: AppColors.cream,
+                                    ),
+                                  ),
                                   const SizedBox(height: 2),
-                                  Text(d.desc,
-                                      style:
-                                          AppTypography.body(size: 12.5, color: AppColors.muted)),
+                                  Text(
+                                    d.desc,
+                                    style: AppTypography.body(
+                                      size: 12.5,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),

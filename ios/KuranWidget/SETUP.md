@@ -14,6 +14,8 @@ hazır ve çalışıyor; bu yalnızca iOS içindir.)
 5. Xcode'un oluşturduğu varsayılan `KuranWidget.swift` ve `Assets`/`Info.plist`
    dosyalarını sil; bunun yerine bu klasördeki dosyaları kullan:
    - `KuranWidgets.swift` → KuranWidget target'ına ekle (Target Membership ✔)
+   - `Assets.xcassets` → KuranWidget target'ına ekle (widget başlığındaki
+     `WidgetLogo` logosu buradan gelir; eksikse logo boş görünür)
    - `Info.plist` → target'ın Info.plist'i olarak ayarla
      (Build Settings → Packaging → Info.plist File = `KuranWidget/Info.plist`)
 
@@ -59,3 +61,6 @@ iOS'ta BGTaskScheduler gerektirir:
    `registerBGProcessingTask(...)` çağır (workmanager_apple README'sine göre).
 Bu adımlar yapılmazsa iOS'ta yalnızca WidgetKit'in 30 dk'lık timeline'ı + uygulama
 açılış senkronu devrede kalır (uygulama tamamen yine de çalışır).
+
+## Kilit ekranı (iOS 16+)
+Ezan Saati (satır içi / dikdörtgen / yuvarlak) ve Günün Ayeti (dikdörtgen) kilit ekranı aileleri iOS 16+ cihazlarda widget galerisinde görünür; iOS 14–15'te yalnız ana ekran boyutları sunulur.

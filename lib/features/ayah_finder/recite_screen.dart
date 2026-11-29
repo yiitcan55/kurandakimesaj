@@ -44,7 +44,8 @@ class ReciteScreen extends ConsumerWidget {
                   if (matcher.hasError)
                     const EmptyState(
                       icon: PhosphorIconsRegular.warningCircle,
-                      message: 'Kur\'an verisi yüklenemedi.\n'
+                      message:
+                          'Kur\'an verisi yüklenemedi.\n'
                           'Uygulamayı kapatıp yeniden açmayı dene.',
                     )
                   else ...[
@@ -60,10 +61,13 @@ class ReciteScreen extends ConsumerWidget {
                       listening
                           ? 'Dinliyorum… bitirince tekrar dokun'
                           : preparing
-                              ? 'Hazırlanıyor…'
-                              : 'Okumaya başlamak için dokun',
+                          ? 'Hazırlanıyor…'
+                          : 'Okumaya başlamak için dokun',
                       textAlign: TextAlign.center,
-                      style: AppTypography.body(size: 13.5, color: AppColors.muted),
+                      style: AppTypography.body(
+                        size: 13.5,
+                        color: AppColors.muted,
+                      ),
                     ),
                     if (preparing && !listening) ...[
                       const SizedBox(height: 14),
@@ -83,8 +87,13 @@ class ReciteScreen extends ConsumerWidget {
                   ],
                   const SizedBox(height: 22),
                   if (s.matches.isNotEmpty) ...[
-                    Text('Olası ayetler',
-                        style: AppTypography.body(size: 14, color: AppColors.cream2)),
+                    Text(
+                      'Olası ayetler',
+                      style: AppTypography.body(
+                        size: 14,
+                        color: AppColors.cream2,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     for (var i = 0; i < s.matches.length; i++) ...[
                       AyahMatchCard(match: s.matches[i], primary: i == 0),
@@ -93,7 +102,8 @@ class ReciteScreen extends ConsumerWidget {
                   ] else if (!listening && s.heard.isNotEmpty)
                     const EmptyState(
                       icon: PhosphorIconsRegular.magnifyingGlassMinus,
-                      message: 'Eşleşen bir ayet bulunamadı.\n'
+                      message:
+                          'Eşleşen bir ayet bulunamadı.\n'
                           'Biraz daha yavaş ve net okuyup tekrar dene.',
                     ),
                 ],
@@ -139,7 +149,9 @@ class _MicButton extends StatelessWidget {
               width: 88,
               height: 88,
               child: Icon(
-                listening ? PhosphorIconsFill.stop : PhosphorIconsRegular.microphone,
+                listening
+                    ? PhosphorIconsFill.stop
+                    : PhosphorIconsRegular.microphone,
                 size: 40,
                 color: enabled ? AppColors.onGold : AppColors.muted,
               ),
@@ -164,8 +176,10 @@ class _ErrorNote extends StatelessWidget {
           Icon(PhosphorIconsRegular.info, color: AppColors.warning),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(message,
-                style: AppTypography.body(size: 14, color: AppColors.cream)),
+            child: Text(
+              message,
+              style: AppTypography.body(size: 14, color: AppColors.cream),
+            ),
           ),
         ],
       ),

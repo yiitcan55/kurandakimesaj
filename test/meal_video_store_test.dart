@@ -49,16 +49,18 @@ void main() {
     expect(f.existsSync(), isTrue);
   });
 
-  test('sahipli dosya küçük resmiyle silinir ve boş üst klasör kalkar',
-      () async {
-    final f = touch('${root.path}/uuid/clip.mp4');
-    final thumb = touch('${root.path}/uuid/clip.mp4.png');
-    expect(await store.isOwned(f.path), isTrue);
-    await store.discard(f.path);
-    expect(f.existsSync(), isFalse);
-    expect(thumb.existsSync(), isFalse);
-    expect(Directory('${root.path}/uuid').existsSync(), isFalse);
-  });
+  test(
+    'sahipli dosya küçük resmiyle silinir ve boş üst klasör kalkar',
+    () async {
+      final f = touch('${root.path}/uuid/clip.mp4');
+      final thumb = touch('${root.path}/uuid/clip.mp4.png');
+      expect(await store.isOwned(f.path), isTrue);
+      await store.discard(f.path);
+      expect(f.existsSync(), isFalse);
+      expect(thumb.existsSync(), isFalse);
+      expect(Directory('${root.path}/uuid').existsSync(), isFalse);
+    },
+  );
 
   test('üst klasör kökün kendisiyse klasör silinmez', () async {
     final f = touch('${root.path}/clip.mp4');

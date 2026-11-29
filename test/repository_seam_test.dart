@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kurandakimesaj/domain/studio_card.dart';
 import 'package:kurandakimesaj/data/backend_repositories.dart';
 import 'package:kurandakimesaj/domain/meal_cues.dart';
-
 
 /// Test seam kanıtı: provider-override ile sahte bir ISocialRepository
 /// enjekte edilip metotların çağrılabildiğini doğrular. Bu, arayüz seam'inin
@@ -24,8 +24,11 @@ class _FakeSocialRepository implements ISocialRepository {
   Future<List<FeedPost>> fetchReels() async => const [];
 
   @override
-  Future<String> uploadPostMedia(Uint8List bytes, {required bool isVideo}) async =>
-      'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
+  Future<String> uploadPostMedia(
+    Uint8List bytes, {
+    required bool isVideo,
+    void Function(double)? onProgress,
+  }) async => 'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
 
   @override
   Future<void> createPost({
@@ -34,6 +37,7 @@ class _FakeSocialRepository implements ISocialRepository {
     required String meal,
     String topic = '',
     String caption = '',
+    List<String> tags = const [],
     String kind = 'still',
     String? mediaUrl,
     String? videoUrl,
@@ -41,6 +45,7 @@ class _FakeSocialRepository implements ISocialRepository {
     String? audioTrackId,
     List<MealCue>? mealCues,
     MealCueStyle? mealCueStyle,
+    StudioReelExtras? studio,
   }) async {
     createdPosts.add(reference);
   }
@@ -221,14 +226,17 @@ void main() {
   // Gerçek `SocialRepository` (fake DEĞİL): sunucudaki `feed_posts_kind_check`
   // kısıtının istemci tarafı karşılığı — 23514 beklemeden burada patlamalı.
   group('SocialRepository.createPost sözleşmesi: kind yalnız video|still', () {
-    test('kind: "ayah" gibi geçersiz bir değer ArgumentError fırlatır', () async {
-      final repo = SocialRepository(null);
+    test(
+      'kind: "ayah" gibi geçersiz bir değer ArgumentError fırlatır',
+      () async {
+        final repo = SocialRepository(null);
 
-      await expectLater(
-        repo.createPost(reference: '', arabic: '', meal: '', kind: 'ayah'),
-        throwsArgumentError,
-      );
-    });
+        await expectLater(
+          repo.createPost(reference: '', arabic: '', meal: '', kind: 'ayah'),
+          throwsArgumentError,
+        );
+      },
+    );
 
     test('geçerli kind ("video"/"still") ArgumentError fırlatmaz', () async {
       final repo = SocialRepository(null);

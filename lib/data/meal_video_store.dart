@@ -12,10 +12,13 @@ import 'repositories.dart';
 /// döndürür; bu sınıf yalnız uygulamanın kendi önbellek/geçici dizinindeki
 /// dosyaları siler, kullanıcının dosyasına asla dokunmaz.
 class MealVideoStore {
-  MealVideoStore({required SharedPreferences prefs, Future<List<String>> Function()? roots})
-      // ignore: prefer_initializing_formals — sözleşme genel adlı parametre ister
-      : _prefs = prefs,
-        _roots = roots ?? _defaultRoots;
+  MealVideoStore({
+    required SharedPreferences prefs,
+    Future<List<String>> Function()? roots,
+  })
+    // ignore: prefer_initializing_formals — sözleşme genel adlı parametre ister
+    : _prefs = prefs,
+       _roots = roots ?? _defaultRoots;
 
   static const _pendingKey = 'meal_edit_pending_path';
 
@@ -23,8 +26,10 @@ class MealVideoStore {
   final Future<List<String>> Function() _roots;
 
   // iOS'ta image_picker NSTemporaryDirectory'ye yazar, path_provider Caches döndürür.
-  static Future<List<String>> _defaultRoots() async =>
-      [(await getTemporaryDirectory()).path, Directory.systemTemp.path];
+  static Future<List<String>> _defaultRoots() async => [
+    (await getTemporaryDirectory()).path,
+    Directory.systemTemp.path,
+  ];
 
   /// Symlink/'..'/'/private' önekini çözer; yol yoksa null.
   static String? _canon(String path) {
@@ -41,8 +46,12 @@ class MealVideoStore {
     final p = _canon(path);
     if (p == null) return false;
     for (final r in await _roots()) {
-      final root = Directory(r).existsSync() ? Directory(r).resolveSymbolicLinksSync() : null;
-      if (root != null && p.startsWith('$root${Platform.pathSeparator}')) return true;
+      final root = Directory(r).existsSync()
+          ? Directory(r).resolveSymbolicLinksSync()
+          : null;
+      if (root != null && p.startsWith('$root${Platform.pathSeparator}')) {
+        return true;
+      }
     }
     return false;
   }
@@ -58,9 +67,12 @@ class MealVideoStore {
       final canonParent = parent.resolveSymbolicLinksSync();
       final roots = [
         for (final r in await _roots())
-          if (Directory(r).existsSync()) Directory(r).resolveSymbolicLinksSync(),
+          if (Directory(r).existsSync())
+            Directory(r).resolveSymbolicLinksSync(),
       ];
-      if (!roots.contains(canonParent) && parent.listSync().isEmpty) parent.deleteSync();
+      if (!roots.contains(canonParent) && parent.listSync().isEmpty) {
+        parent.deleteSync();
+      }
     } catch (e, st) {
       debugPrint('MealVideoStore.discard başarısız: $e\n$st');
     }
@@ -74,11 +86,15 @@ class MealVideoStore {
   Future<void> sweepOrphan({String? except}) async {
     final pending = _prefs.getString(_pendingKey);
     if (pending == null) return;
-    if (except != null && (_canon(except) ?? except) == (_canon(pending) ?? pending)) return;
+    if (except != null &&
+        (_canon(except) ?? except) == (_canon(pending) ?? pending)) {
+      return;
+    }
     await discard(pending);
     await clearPending();
   }
 }
 
-final mealVideoStoreProvider =
-    Provider<MealVideoStore>((ref) => MealVideoStore(prefs: ref.watch(prefsProvider)));
+final mealVideoStoreProvider = Provider<MealVideoStore>(
+  (ref) => MealVideoStore(prefs: ref.watch(prefsProvider)),
+);

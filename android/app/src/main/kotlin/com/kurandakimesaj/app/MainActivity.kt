@@ -8,6 +8,7 @@ import android.util.Log
 import android.webkit.MimeTypeMap
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugins.googlemobileads.GoogleMobileAdsPlugin
 import java.io.File
 
 // AudioServiceActivity, FlutterActivity'den türer; arka plan ses servisinin
@@ -28,6 +29,16 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         VideoSpeechChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        VideoTrimChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        ReelExportChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        GoogleMobileAdsPlugin.registerNativeAdFactory(
+            flutterEngine, ReelNativeAdFactory.ID, ReelNativeAdFactory(applicationContext),
+        )
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        GoogleMobileAdsPlugin.unregisterNativeAdFactory(flutterEngine, ReelNativeAdFactory.ID)
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     /**

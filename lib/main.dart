@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app/app.dart';
+import 'data/ads.dart';
 import 'data/repositories.dart';
 
 /// Kur'an'da ki Mesaj — uygulama giriş noktası.
@@ -18,4 +21,7 @@ Future<void> main() async {
       child: const KuranApp(),
     ),
   );
+  // Reklam izni (UMP) + AdMob başlatma — açılışı bloklamaz; Reels akışı
+  // aynı Future'ı bekler (`reelAdIntervalProvider`).
+  unawaited(AdsService.init());
 }

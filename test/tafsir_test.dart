@@ -28,7 +28,8 @@ const _sahte = Tafsir(
   fetched: '2026-11-09',
 );
 
-Widget _host(Widget child, {required List<Override> overrides}) => ProviderScope(
+Widget _host(Widget child, {required List<Override> overrides}) =>
+    ProviderScope(
       overrides: overrides,
       child: MaterialApp(home: Scaffold(body: child)),
     );
@@ -37,8 +38,11 @@ void main() {
   group('varlık sözleşmesi', () {
     late Map<String, dynamic> json;
     setUpAll(() {
-      json = jsonDecode(File('assets/quran/tafsir_muhtasar_tr.json').readAsStringSync())
-          as Map<String, dynamic>;
+      json =
+          jsonDecode(
+                File('assets/quran/tafsir_muhtasar_tr.json').readAsStringSync(),
+              )
+              as Map<String, dynamic>;
     });
 
     test('6236 ayetin tamamı var, hiçbiri boş değil', () {
@@ -47,7 +51,11 @@ void main() {
       expect(t.values.where((v) => v.trim().isEmpty), isEmpty);
       for (final s in kSurahSeed) {
         for (var a = 1; a <= s.$5; a++) {
-          expect(t.containsKey('${s.$1}:$a'), isTrue, reason: '${s.$1}:$a eksik');
+          expect(
+            t.containsKey('${s.$1}:$a'),
+            isTrue,
+            reason: '${s.$1}:$a eksik',
+          );
         }
       }
     });
@@ -69,15 +77,23 @@ void main() {
     });
   });
 
-  testWidgets('"Tefsir" katlı başlar; açılınca metin + kaynak satırı görünür', (tester) async {
-    await tester.pumpWidget(_host(
-      const AyahNote(surah: 1, ayah: 2, fg: Colors.black, ink: Colors.green),
-      overrides: [tafsirProvider.overrideWith((ref) async => _sahte)],
-    ));
+  testWidgets('"Tefsir" katlı başlar; açılınca metin + kaynak satırı görünür', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        const AyahNote(surah: 1, ayah: 2, fg: Colors.black, ink: Colors.green),
+        overrides: [tafsirProvider.overrideWith((ref) async => _sahte)],
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Tefsir'), findsOneWidget);
-    expect(find.text('SAHTE MUHTASAR METNİ'), findsNothing, reason: 'katlı başlar');
+    expect(
+      find.text('SAHTE MUHTASAR METNİ'),
+      findsNothing,
+      reason: 'katlı başlar',
+    );
 
     await tester.tap(find.text('Tefsir'));
     await tester.pumpAndSettle();
@@ -85,20 +101,29 @@ void main() {
     expect(find.text(_kaynakSatiri), findsOneWidget);
   });
 
-  testWidgets('kısa açıklaması olan ayette ikisi de görünür, tefsir altta', (tester) async {
-    await tester.pumpWidget(_host(
-      const AyahNote(surah: 2, ayah: 153, fg: Colors.black, ink: Colors.green),
-      overrides: [
-        tafsirProvider.overrideWith(
-          (ref) async => const Tafsir(
-            byAyah: {'2:153': 'BAKARA MUHTASAR'},
-            title: "Muhtasar Kur'an-ı Kerim Tefsiri Türkçe Tercümesi",
-            source: 'QuranEnc.com',
-            fetched: '2026-11-09',
-          ),
+  testWidgets('kısa açıklaması olan ayette ikisi de görünür, tefsir altta', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        const AyahNote(
+          surah: 2,
+          ayah: 153,
+          fg: Colors.black,
+          ink: Colors.green,
         ),
-      ],
-    ));
+        overrides: [
+          tafsirProvider.overrideWith(
+            (ref) async => const Tafsir(
+              byAyah: {'2:153': 'BAKARA MUHTASAR'},
+              title: "Muhtasar Kur'an-ı Kerim Tefsiri Türkçe Tercümesi",
+              source: 'QuranEnc.com',
+              fetched: '2026-11-09',
+            ),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
 
     final kisa = tester.getTopLeft(find.text('Kısa açıklama')).dy;
@@ -106,18 +131,33 @@ void main() {
     expect(tefsir, greaterThan(kisa));
   });
 
-  testWidgets('yükleme hatasında AyahNote çökmez, tefsir bölümü görünmez', (tester) async {
-    await tester.pumpWidget(_host(
-      const AyahNote(surah: 2, ayah: 153, fg: Colors.black, ink: Colors.green),
-      overrides: [
-        tafsirProvider.overrideWith((ref) async => throw StateError('asset yok')),
-      ],
-    ));
+  testWidgets('yükleme hatasında AyahNote çökmez, tefsir bölümü görünmez', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        const AyahNote(
+          surah: 2,
+          ayah: 153,
+          fg: Colors.black,
+          ink: Colors.green,
+        ),
+        overrides: [
+          tafsirProvider.overrideWith(
+            (ref) async => throw StateError('asset yok'),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(find.text('Tefsir'), findsNothing);
-    expect(find.text('Kısa açıklama'), findsOneWidget, reason: 'mevcut not korunur');
+    expect(
+      find.text('Kısa açıklama'),
+      findsOneWidget,
+      reason: 'mevcut not korunur',
+    );
   });
 
   group('Günün Ayeti "Anla" sayfası', () {
@@ -139,35 +179,48 @@ void main() {
     );
 
     Future<void> pumpAndAnla(WidgetTester tester, Override tafsir) async {
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          dailyAyahProvider.overrideWith((ref) async => (ayah, surah)),
-          ttsServiceProvider.overrideWithValue(TtsService()),
-          tafsir,
-        ],
-        child: const MaterialApp(home: DailyAyahScreen()),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dailyAyahProvider.overrideWith((ref) async => (ayah, surah)),
+            ttsServiceProvider.overrideWithValue(TtsService()),
+            tafsir,
+          ],
+          child: const MaterialApp(home: DailyAyahScreen()),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Anla'));
       await tester.pumpAndSettle();
     }
 
     testWidgets('Muhtasar metni ve kaynak satırı gösterilir', (tester) async {
-      await pumpAndAnla(tester, tafsirProvider.overrideWith((ref) async => _sahte));
+      await pumpAndAnla(
+        tester,
+        tafsirProvider.overrideWith((ref) async => _sahte),
+      );
 
       expect(find.text('SAHTE MUHTASAR METNİ'), findsOneWidget);
       expect(find.text(_kaynakSatiri), findsOneWidget);
       expect(find.text('Bu ayet için henüz açıklama eklenmedi.'), findsNothing);
     });
 
-    testWidgets('tefsir yüklenemezse eski "henüz açıklama eklenmedi" yolu korunur', (tester) async {
-      await pumpAndAnla(
-        tester,
-        tafsirProvider.overrideWith((ref) async => throw StateError('asset yok')),
-      );
+    testWidgets(
+      'tefsir yüklenemezse eski "henüz açıklama eklenmedi" yolu korunur',
+      (tester) async {
+        await pumpAndAnla(
+          tester,
+          tafsirProvider.overrideWith(
+            (ref) async => throw StateError('asset yok'),
+          ),
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(find.text('Bu ayet için henüz açıklama eklenmedi.'), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text('Bu ayet için henüz açıklama eklenmedi.'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

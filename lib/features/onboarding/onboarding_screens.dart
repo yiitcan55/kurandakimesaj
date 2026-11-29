@@ -10,6 +10,7 @@ import '../ayah_finder/ayah_finder_controller.dart';
 import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../../ui/core/widgets.dart';
+import '../../domain/turkish_text.dart';
 
 /// Splash — marka + "Anla / Düşün / Paylaş" vaadi, animasyonlu giriş.
 class SplashScreen extends ConsumerStatefulWidget {
@@ -50,25 +51,31 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  borderRadius: AppRadii.lgAll,
-                  color: AppColors.goldFaint,
-                  border: Border.all(color: AppColors.line),
-                  boxShadow: AppColors.cardShadow,
-                ),
-                alignment: Alignment.center,
-                child: Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: Text('إقرأ', style: arabicStyle(size: 34)),
-                ),
-              )
+                    width: 92,
+                    height: 92,
+                    decoration: BoxDecoration(
+                      borderRadius: AppRadii.lgAll,
+                      color: AppColors.goldFaint,
+                      border: Border.all(color: AppColors.line),
+                      boxShadow: AppColors.cardShadow,
+                    ),
+                    alignment: Alignment.center,
+                    child: Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Text('إقرأ', style: arabicStyle(size: 34)),
+                    ),
+                  )
                   .animate()
-                  .scale(duration: AppDurations.entrance, curve: AppDurations.spring)
+                  .scale(
+                    duration: AppDurations.entrance,
+                    curve: AppDurations.spring,
+                  )
                   .fadeIn(),
               const SizedBox(height: 26),
-              Text('Kur\'an\'da ki Mesaj', style: AppTypography.display(size: 34))
+              Text(
+                    'Kur\'an\'da ki Mesaj',
+                    style: AppTypography.display(size: 34),
+                  )
                   .animate(delay: 300.ms)
                   .fadeIn()
                   .slideY(begin: 0.3, curve: AppDurations.easeOut),
@@ -99,7 +106,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   void _next() {
     if (_index < 3) {
-      _page.nextPage(duration: AppDurations.normal, curve: AppDurations.easeOut);
+      _page.nextPage(
+        duration: AppDurations.normal,
+        curve: AppDurations.easeOut,
+      );
     } else {
       _complete();
     }
@@ -224,7 +234,8 @@ class _ParallaxPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduceMotion) return child;
 
     return AnimatedBuilder(
@@ -234,7 +245,8 @@ class _ParallaxPage extends StatelessWidget {
         // Sayfanın viewport merkezine olan uzaklığı (−1..0..1).
         double delta = 0;
         if (controller.hasClients && controller.position.haveDimensions) {
-          delta = (controller.page ?? controller.initialPage.toDouble()) - index;
+          delta =
+              (controller.page ?? controller.initialPage.toDouble()) - index;
         }
         final clamped = delta.clamp(-1.0, 1.0);
         final opacity = (1 - clamped.abs()).clamp(0.0, 1.0);
@@ -252,7 +264,11 @@ class _ParallaxPage extends StatelessWidget {
 }
 
 class _StepShell extends StatelessWidget {
-  const _StepShell({required this.eyebrow, required this.title, required this.child});
+  const _StepShell({
+    required this.eyebrow,
+    required this.title,
+    required this.child,
+  });
   final String eyebrow;
   final String title;
   final Widget child;
@@ -264,7 +280,7 @@ class _StepShell extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(eyebrow.toUpperCase(), style: AppTypography.eyebrow()),
+          Text(trUpper(eyebrow), style: AppTypography.eyebrow()),
           const SizedBox(height: 6),
           Text(title, style: AppTypography.display(size: 30)),
           const SizedBox(height: 24),
@@ -302,7 +318,13 @@ class _MealStep extends StatelessWidget {
                     ),
                     const SizedBox(width: 14),
                     Expanded(
-                      child: Text(m.label, style: AppTypography.body(size: 16, color: AppColors.cream)),
+                      child: Text(
+                        m.label,
+                        style: AppTypography.body(
+                          size: 16,
+                          color: AppColors.cream,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -356,8 +378,10 @@ class _NotificationStep extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ezan · Günün Ayeti · Kandil',
-                    style: AppTypography.body(size: 16, color: AppColors.cream)),
+                Text(
+                  'Ezan · Günün Ayeti · Kandil',
+                  style: AppTypography.body(size: 16, color: AppColors.cream),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'Namaz vakitleri, günün ayeti ve kandil gecelerinde hatırlatma alabilirsin.',
@@ -366,10 +390,14 @@ class _NotificationStep extends StatelessWidget {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: granted ? null : onRequest,
-                  icon: Icon(granted
-                      ? PhosphorIconsFill.checkCircle
-                      : PhosphorIconsRegular.bellRinging),
-                  label: Text(granted ? 'İzin verildi' : 'Bildirimlere izin ver'),
+                  icon: Icon(
+                    granted
+                        ? PhosphorIconsFill.checkCircle
+                        : PhosphorIconsRegular.bellRinging,
+                  ),
+                  label: Text(
+                    granted ? 'İzin verildi' : 'Bildirimlere izin ver',
+                  ),
                 ),
               ],
             ),
@@ -405,19 +433,29 @@ class _AhaStep extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AyetFrame(arabic: ayah.arabic, fontSize: 24),
-                const SizedBox(height: 14),
-                Text(ayah.meal,
-                    style: AppTypography.body(size: 15.5, color: AppColors.cream)),
-                const SizedBox(height: 8),
-                Text(ayah.reference,
-                    style: AppTypography.body(size: 12.5, color: AppColors.goldInk)),
-              ],
-            ),
-          )
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AyetFrame(arabic: ayah.arabic, fontSize: 24),
+                    const SizedBox(height: 14),
+                    Text(
+                      ayah.meal,
+                      style: AppTypography.body(
+                        size: 15.5,
+                        color: AppColors.cream,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      ayah.reference,
+                      style: AppTypography.body(
+                        size: 12.5,
+                        color: AppColors.goldInk,
+                      ),
+                    ),
+                  ],
+                ),
+              )
               .animate()
               .fadeIn(duration: AppDurations.normal)
               .slideY(begin: 0.12, curve: AppDurations.easeOut),
@@ -444,32 +482,32 @@ class _AhaStep extends StatelessWidget {
 typedef _FirstAyah = ({String reference, String arabic, String meal});
 
 _FirstAyah _firstAyahFor(AppInterest interest) => switch (interest) {
-      AppInterest.okuma => (
-          reference: 'Alak 96:1',
-          arabic: 'اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ',
-          meal: 'Yaratan Rabbinin adıyla oku!',
-        ),
-      AppInterest.ibadet => (
-          reference: 'Bakara 2:152',
-          arabic: 'فَاذْكُرُونِي أَذْكُرْكُمْ',
-          meal: 'Öyleyse yalnız beni anın ki ben de sizi anayım.',
-        ),
-      AppInterest.ezber => (
-          reference: 'Kamer 54:17',
-          arabic: 'وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِنْ مُدَّكِرٍ',
-          meal:
-              'Andolsun, biz Kur\'an\'ı düşünüp öğüt almak için kolaylaştırdık. Var mı düşünüp öğüt alan?',
-        ),
-      AppInterest.uretim => (
-          reference: 'İbrahim 14:24',
-          arabic: 'كَلِمَةً طَيِّبَةً كَشَجَرَةٍ طَيِّبَةٍ',
-          meal:
-              'Güzel bir söz; kökü sağlam, dalları göğe yükselen güzel bir ağaç gibidir.',
-        ),
-      AppInterest.topluluk => (
-          reference: 'Âl-i İmrân 3:103',
-          arabic: 'وَاعْتَصِمُوا بِحَبْلِ اللَّهِ جَمِيعًا وَلَا تَفَرَّقُوا',
-          meal:
-              'Hep birlikte Allah\'ın ipine sımsıkı sarılın. Parçalanıp ayrılmayın.',
-        ),
-    };
+  AppInterest.okuma => (
+    reference: 'Alak 96:1',
+    arabic: 'اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ',
+    meal: 'Yaratan Rabbinin adıyla oku!',
+  ),
+  AppInterest.ibadet => (
+    reference: 'Bakara 2:152',
+    arabic: 'فَاذْكُرُونِي أَذْكُرْكُمْ',
+    meal: 'Öyleyse yalnız beni anın ki ben de sizi anayım.',
+  ),
+  AppInterest.ezber => (
+    reference: 'Kamer 54:17',
+    arabic: 'وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِنْ مُدَّكِرٍ',
+    meal:
+        'Andolsun, biz Kur\'an\'ı düşünüp öğüt almak için kolaylaştırdık. Var mı düşünüp öğüt alan?',
+  ),
+  AppInterest.uretim => (
+    reference: 'İbrahim 14:24',
+    arabic: 'كَلِمَةً طَيِّبَةً كَشَجَرَةٍ طَيِّبَةٍ',
+    meal:
+        'Güzel bir söz; kökü sağlam, dalları göğe yükselen güzel bir ağaç gibidir.',
+  ),
+  AppInterest.topluluk => (
+    reference: 'Âl-i İmrân 3:103',
+    arabic: 'وَاعْتَصِمُوا بِحَبْلِ اللَّهِ جَمِيعًا وَلَا تَفَرَّقُوا',
+    meal:
+        'Hep birlikte Allah\'ın ipine sımsıkı sarılın. Parçalanıp ayrılmayın.',
+  ),
+};

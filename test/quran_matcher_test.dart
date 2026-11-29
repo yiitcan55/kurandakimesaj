@@ -34,7 +34,10 @@ void main() {
     test('hemze biçimleri, ى/ي ve Arapça olmayan karakterler', () {
       expect(ArabicNormalizer.normalize('ٱلْقُرْءَانَ'), 'القران');
       expect(ArabicNormalizer.normalize('القرآن'), 'القران');
-      expect(ArabicNormalizer.tokenize('الحمد، lillah 123 لله'), ['الحمد', 'لله']);
+      expect(ArabicNormalizer.tokenize('الحمد، lillah 123 لله'), [
+        'الحمد',
+        'لله',
+      ]);
       expect(ArabicNormalizer.tokenize('  ۞  '), isEmpty);
     });
   });
@@ -57,11 +60,14 @@ void main() {
       expect(hits.first.label, '2:255');
     });
 
-    test('Ayetü\'l-Kürsi\'nin ilk kelimeleri 3:2 ile ortaktır; 2:255 yine de listede', () {
-      // "الله لا إله إلا هو الحي القيوم" 3:2'nin TAMAMIDIR; ilk sıra 3:2 olabilir.
-      final hits = matcher.match('الله لا إله إلا هو الحي');
-      expect(labels(hits).take(3), contains('2:255'));
-    });
+    test(
+      'Ayetü\'l-Kürsi\'nin ilk kelimeleri 3:2 ile ortaktır; 2:255 yine de listede',
+      () {
+        // "الله لا إله إلا هو الحي القيوم" 3:2'nin TAMAMIDIR; ilk sıra 3:2 olabilir.
+        final hits = matcher.match('الله لا إله إلا هو الحي');
+        expect(labels(hits).take(3), contains('2:255'));
+      },
+    );
 
     test('eksik kelimeli okuma (وآتوا الزكاة atlanmış) -> 2:43', () {
       expect(
@@ -80,29 +86,42 @@ void main() {
     // Emülatörde Husarî Fatiha 2-4: tanıyıcı bölümleri birikince 3 ayetlik
     // okuma geldi; yalnız 2 ayetlik aralık denendiği için "1:2-3" %65 çıktı.
     test('üç ayete yayılan okuma -> aralık 1:2-4', () {
-      final hits = matcher.match('الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين');
+      final hits = matcher.match(
+        'الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين',
+      );
       expect(hits.first.label, '1:2-4');
       expect(hits.first.score, greaterThan(0.85));
     });
 
     test('tek ayet okuması geniş aralığa kaymaz', () {
-      expect(matcher.match('الرحمن الرحيم مالك يوم الدين').first.label, '1:3-4');
+      expect(
+        matcher.match('الرحمن الرحيم مالك يوم الدين').first.label,
+        '1:3-4',
+      );
       expect(matcher.match('مالك يوم الدين').first.label, '1:4');
     });
 
     test('1-2 harf hatalı tanıma doğru ayeti bulur', () {
       expect(matcher.match('الحمد لله رب العالمن').first.label, '1:2');
       expect(
-        matcher.match('وأقيموا الصلاه وآتوا الزكاه واركعوا مع الراكعن').first.label,
+        matcher
+            .match('وأقيموا الصلاه وآتوا الزكاه واركعوا مع الراكعن')
+            .first
+            .label,
         '2:43',
       );
     });
 
-    test('الصلاة içeren ayet: وأقيموا الصلاة وآتوا الزكاة واركعوا مع الراكعين -> 2:43', () {
-      final hits = matcher.match('وأقيموا الصلاة وآتوا الزكاة واركعوا مع الراكعين');
-      expect(hits.first.label, '2:43');
-      expect(hits.first.score, greaterThan(0.9));
-    });
+    test(
+      'الصلاة içeren ayet: وأقيموا الصلاة وآتوا الزكاة واركعوا مع الراكعين -> 2:43',
+      () {
+        final hits = matcher.match(
+          'وأقيموا الصلاة وآتوا الزكاة واركعوا مع الراكعين',
+        );
+        expect(hits.first.label, '2:43');
+        expect(hits.first.score, greaterThan(0.9));
+      },
+    );
 
     test('alternatif tahmin isabeti kurtarır', () {
       final hits = matcher.match(
@@ -126,7 +145,10 @@ void main() {
       final hit = matcher.match('مالك يوم الدين إياك نعبد').first;
       final verses = matcher.versesOf(hit);
       expect(verses.map((v) => '${v.surah}:${v.ayah}'), ['1:4', '1:5']);
-      expect(verses.every((v) => v.arabic.isNotEmpty && v.meal.isNotEmpty), isTrue);
+      expect(
+        verses.every((v) => v.arabic.isNotEmpty && v.meal.isNotEmpty),
+        isTrue,
+      );
     });
   });
 }

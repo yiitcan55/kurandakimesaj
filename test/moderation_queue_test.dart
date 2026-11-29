@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kurandakimesaj/domain/studio_card.dart';
 import 'package:kurandakimesaj/app/app_config.dart';
 import 'package:kurandakimesaj/data/backend_repositories.dart';
 import 'package:kurandakimesaj/domain/meal_cues.dart';
@@ -26,6 +27,27 @@ class _FakeGateway extends SupabaseGateway {
 /// `repository_seam_test.dart`'taki `_FakeSocialRepository` ile aynı seam
 /// kalıbı; bu dosyaya özgü senaryolar (akış listesi, bekleyen kuyruk,
 /// `setPostStatus` hatası) için genişletildi.
+class _FakeProfileRepository extends ProfileRepository {
+  _FakeProfileRepository() : super(null);
+  final decisions = <String>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchPendingAvatars() async => [
+    {
+      'user_id': 'u1',
+      'url': 'https://example.com/a.jpg',
+      'profiles': {'display_name': 'Avatar Sahibi'},
+    },
+  ];
+
+  @override
+  Future<void> moderateAvatar(
+    String userId, {
+    required String url,
+    required bool approve,
+  }) async => decisions.add('$userId:$url:$approve');
+}
+
 class _FakeSocialRepository implements ISocialRepository {
   _FakeSocialRepository({
     this.feedPosts = const [],
@@ -53,8 +75,11 @@ class _FakeSocialRepository implements ISocialRepository {
       feedPosts;
 
   @override
-  Future<String> uploadPostMedia(Uint8List bytes, {required bool isVideo}) async =>
-      'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
+  Future<String> uploadPostMedia(
+    Uint8List bytes, {
+    required bool isVideo,
+    void Function(double)? onProgress,
+  }) async => 'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
 
   @override
   Future<void> createPost({
@@ -63,6 +88,7 @@ class _FakeSocialRepository implements ISocialRepository {
     required String meal,
     String topic = '',
     String caption = '',
+    List<String> tags = const [],
     String kind = 'still',
     String? mediaUrl,
     String? videoUrl,
@@ -70,6 +96,7 @@ class _FakeSocialRepository implements ISocialRepository {
     String? audioTrackId,
     List<MealCue>? mealCues,
     MealCueStyle? mealCueStyle,
+    StudioReelExtras? studio,
   }) async {}
 
   @override
@@ -124,50 +151,49 @@ class _FakeSocialRepository implements ISocialRepository {
 
 void main() {
   group('EULA kapısı (App Store Guideline 1.2) — auth_terms_checkbox', () {
-    testWidgets(
-      'onay kutusu işaretsizken gönder ve Apple butonu devre dışı; '
-      'işaretlenince ikisi de etkin (Google aynı _socialButton kod yolunu '
-      'paylaştığı için yapısal olarak aynı davranışa tabidir)',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    testWidgets('onay kutusu işaretsizken gönder ve Apple butonu devre dışı; '
+        'işaretlenince ikisi de etkin (Google aynı _socialButton kod yolunu '
+        'paylaştığı için yapısal olarak aynı davranışa tabidir)', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
-        await tester.pumpWidget(
-          const ProviderScope(child: MaterialApp(home: AuthScreen())),
-        );
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: AuthScreen())),
+      );
+      await tester.pumpAndSettle();
 
-        // dart-define verilmeden (`flutter test`) AppConfig.hasGoogleSignIn
-        // derleme zamanında false'tur → Google butonu hiç render edilmez (bkz.
-        // auth_navigation_test.dart). Apple ile TAM AYNI `_socialButton()`
-        // gövdesini (`onPressed: _canSubmit ? onPressed : null`) paylaştığı
-        // için buradaki Apple sonucu Google için de yapısal kanıttır.
-        expect(AppConfig.hasGoogleSignIn, isFalse);
-        expect(find.byKey(const Key('auth_google_button')), findsNothing);
+      // dart-define verilmeden (`flutter test`) AppConfig.hasGoogleSignIn
+      // derleme zamanında false'tur → Google butonu hiç render edilmez (bkz.
+      // auth_navigation_test.dart). Apple ile TAM AYNI `_socialButton()`
+      // gövdesini (`onPressed: _canSubmit ? onPressed : null`) paylaştığı
+      // için buradaki Apple sonucu Google için de yapısal kanıttır.
+      expect(AppConfig.hasGoogleSignIn, isFalse);
+      expect(find.byKey(const Key('auth_google_button')), findsNothing);
 
-        FilledButton submitButton() => tester.widget<FilledButton>(
-          find.byKey(const Key('auth_submit_button')),
-        );
-        OutlinedButton appleButton() => tester.widget<OutlinedButton>(
-          find.byKey(const Key('auth_apple_button')),
-        );
+      FilledButton submitButton() => tester.widget<FilledButton>(
+        find.byKey(const Key('auth_submit_button')),
+      );
+      OutlinedButton appleButton() => tester.widget<OutlinedButton>(
+        find.byKey(const Key('auth_apple_button')),
+      );
 
-        // Onaysız: gönder VE Apple butonu devre dışı.
-        expect(submitButton().onPressed, isNull);
-        expect(appleButton().onPressed, isNull);
-        expect(find.byKey(const Key('auth_terms_hint')), findsOneWidget);
+      // Onaysız: gönder VE Apple butonu devre dışı.
+      expect(submitButton().onPressed, isNull);
+      expect(appleButton().onPressed, isNull);
+      expect(find.byKey(const Key('auth_terms_hint')), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('auth_terms_checkbox')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('auth_terms_checkbox')));
+      await tester.pumpAndSettle();
 
-        // Onaylı: ikisi de etkin.
-        expect(submitButton().onPressed, isNotNull);
-        expect(appleButton().onPressed, isNotNull);
-        expect(find.byKey(const Key('auth_terms_hint')), findsNothing);
-        debugDefaultTargetPlatformOverride = null;
-      },
-    );
+      // Onaylı: ikisi de etkin.
+      expect(submitButton().onPressed, isNotNull);
+      expect(appleButton().onPressed, isNotNull);
+      expect(find.byKey(const Key('auth_terms_hint')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
 
     testWidgets(
       'terms_accepted_version güncel sürümle kayıtlıysa onay kutusu önceden '
@@ -188,9 +214,7 @@ void main() {
         expect(find.byKey(const Key('auth_terms_hint')), findsNothing);
         expect(
           tester
-              .widget<FilledButton>(
-                find.byKey(const Key('auth_submit_button')),
-              )
+              .widget<FilledButton>(find.byKey(const Key('auth_submit_button')))
               .onPressed,
           isNotNull,
         );
@@ -205,9 +229,7 @@ void main() {
   // ayrışır. Bu grup eskiden ("içerik gizlenir") test ediyordu; yeni
   // sözleşmeye göre güncellendi ("içerik rozetle işaretlenir, gizlenmez").
   group('Onay kuyruğu — akıştaki içerik durumuna göre rozetle ayrışır', () {
-    testWidgets('status=approved gönderi rozetsiz gösterilir', (
-      tester,
-    ) async {
+    testWidgets('status=approved gönderi rozetsiz gösterilir', (tester) async {
       final gateway = _FakeGateway()..signedIn = true;
       final fake = _FakeSocialRepository(
         feedPosts: const [
@@ -243,46 +265,43 @@ void main() {
       expect(find.byKey(const Key('reel_pending_badge')), findsNothing);
     });
 
-    testWidgets(
-      'status=pending gönderi akıştan gizlenmez, "Onay bekliyor" '
-      'rozetiyle birlikte gösterilir',
-      (tester) async {
-        final gateway = _FakeGateway()..signedIn = true;
-        final fake = _FakeSocialRepository(
-          feedPosts: const [
-            FeedPost(
-              id: 'pending-post',
-              authorId: 'author-1',
-              authorName: 'Bekleyen Yazar',
-              reference: '',
-              arabic: '',
-              meal: 'Bekleyen içerik rozetle birlikte GÖRÜNMELİ',
-              topic: '',
-              likeCount: 0,
-              likedByMe: false,
-              status: 'pending',
-            ),
-          ],
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              supabaseGatewayProvider.overrideWithValue(gateway),
-              socialRepositoryProvider.overrideWithValue(fake),
-            ],
-            child: const MaterialApp(home: FeedScreen()),
+    testWidgets('status=pending gönderi akıştan gizlenmez, "Onay bekliyor" '
+        'rozetiyle birlikte gösterilir', (tester) async {
+      final gateway = _FakeGateway()..signedIn = true;
+      final fake = _FakeSocialRepository(
+        feedPosts: const [
+          FeedPost(
+            id: 'pending-post',
+            authorId: 'author-1',
+            authorName: 'Bekleyen Yazar',
+            reference: '',
+            arabic: '',
+            meal: 'Bekleyen içerik rozetle birlikte GÖRÜNMELİ',
+            topic: '',
+            likeCount: 0,
+            likedByMe: false,
+            status: 'pending',
           ),
-        );
-        await tester.pumpAndSettle();
+        ],
+      );
 
-        expect(
-          find.text('Bekleyen içerik rozetle birlikte GÖRÜNMELİ'),
-          findsWidgets,
-        );
-        expect(find.byKey(const Key('reel_pending_badge')), findsOneWidget);
-      },
-    );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseGatewayProvider.overrideWithValue(gateway),
+            socialRepositoryProvider.overrideWithValue(fake),
+          ],
+          child: const MaterialApp(home: FeedScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Bekleyen içerik rozetle birlikte GÖRÜNMELİ'),
+        findsWidgets,
+      );
+      expect(find.byKey(const Key('reel_pending_badge')), findsOneWidget);
+    });
   });
 
   group(
@@ -340,6 +359,34 @@ void main() {
       );
     },
   );
+
+  testWidgets('Profil resimleri sekmesi: bekleyen resim listelenir, Onayla '
+      'repository.moderateAvatar(approve: true) DOĞRU userId ile çağrılır', (
+    tester,
+  ) async {
+    final profiles = _FakeProfileRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          supabaseGatewayProvider.overrideWithValue(
+            _FakeGateway()..signedIn = true,
+          ),
+          socialRepositoryProvider.overrideWithValue(_FakeSocialRepository()),
+          profileRepositoryProvider.overrideWithValue(profiles),
+        ],
+        child: const MaterialApp(home: ModerationScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('moderation-tab-avatars')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Avatar Sahibi'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('moderation-avatar-approve-u1')));
+    await tester.pump();
+    // Ekranda görülen adres RPC'ye gider (TOCTOU koruması).
+    expect(profiles.decisions, ['u1:https://example.com/a.jpg:true']);
+  });
 
   group('Moderasyon kartı — zaman kodlu altyazı özeti', () {
     Future<void> pumpQueue(WidgetTester tester, List<MealCue> cues) async {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Çizgi — rozet — çizgi süsü. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="132dp"
+    android:height="14dp"
+    android:viewportWidth="132"
+    android:viewportHeight="14">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M0,7 H52 M80,7 H132"
+        android:strokeAlpha="0.55"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.7"
+        android:pathData="M52,5 L56,7 L52,9 Z M80,5 L76,7 L80,9 Z" />
+    <!-- Sekiz köşeli rozet: iki kare + merkez -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M61,2 h10 v10 h-10 Z M66,-0.1 L73.1,7 L66,14.1 L58.9,7 Z"
+        android:strokeAlpha="0.85"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.85"
+        android:pathData="M66,7m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+</vector>

@@ -49,19 +49,20 @@ class ReciteState {
     List<AyahMatch>? matches,
     String? error,
     bool clearError = false,
-  }) =>
-      ReciteState(
-        status: status ?? this.status,
-        heard: heard ?? this.heard,
-        matches: matches ?? this.matches,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => ReciteState(
+    status: status ?? this.status,
+    heard: heard ?? this.heard,
+    matches: matches ?? this.matches,
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
-const _msgUnavailable = 'Ses tanıma kullanılamıyor. Mikrofon ya da konuşma '
+const _msgUnavailable =
+    'Ses tanıma kullanılamıyor. Mikrofon ya da konuşma '
     'tanıma izni verilmemiş olabilir (Ayarlar\'dan izin verebilirsiniz) '
     'veya cihaz bunu desteklemiyor.';
-const _msgNoArabic = 'Cihazda Arapça ses tanıma dili bulunamadı. '
+const _msgNoArabic =
+    'Cihazda Arapça ses tanıma dili bulunamadı. '
     'Google uygulaması › Ayarlar › Ses › Diller kısmından Arapça ekleyin.';
 const _msgNoMatch = 'Ses anlaşılamadı, tekrar deneyin.';
 
@@ -93,9 +94,11 @@ class ReciteController extends Notifier<ReciteState> {
         // `SpeechToText()` tekil: yeniden açılışta eski dinleyiciler kalmasın.
         speech.errorListener = null;
         speech.statusListener = null;
-        unawaited(speech.cancel().catchError((Object e) {
-          debugPrint('Okuyarak Bul: dinleme iptal edilemedi: $e');
-        }));
+        unawaited(
+          speech.cancel().catchError((Object e) {
+            debugPrint('Okuyarak Bul: dinleme iptal edilemedi: $e');
+          }),
+        );
       }
     });
     return const ReciteState();
@@ -108,7 +111,10 @@ class ReciteController extends Notifier<ReciteState> {
     state = state.copyWith(status: ReciteStatus.preparing, clearError: true);
     try {
       final speech = _speech ??= SpeechToText();
-      final ready = await speech.initialize(onError: _onError, onStatus: _onStatus);
+      final ready = await speech.initialize(
+        onError: _onError,
+        onStatus: _onStatus,
+      );
       // `initialize` zaten hazırsa dinleyicileri YENİLEMEZ; tekil örnek
       // başka bir denetleyiciden kalmış olabilir.
       speech.errorListener = _onError;
@@ -171,7 +177,9 @@ class ReciteController extends Notifier<ReciteState> {
         listenOptions: SpeechListenOptions(
           localeId: _localeId,
           listenFor: const Duration(seconds: 60), // iOS zaten ~1 dk ile sınırlı
-          pauseFor: const Duration(seconds: 5), // Android bunu çoğu zaman kısaltır
+          pauseFor: const Duration(
+            seconds: 5,
+          ), // Android bunu çoğu zaman kısaltır
           partialResults: true,
           listenMode: ListenMode.dictation,
           cancelOnError: true,
@@ -194,11 +202,9 @@ class ReciteController extends Notifier<ReciteState> {
     }
   }
 
-  void _onResult(SpeechRecognitionResult r) => onRecognized(
-        r.recognizedWords,
-        [for (final a in r.alternates) a.recognizedWords],
-        isFinal: r.finalResult,
-      );
+  void _onResult(SpeechRecognitionResult r) => onRecognized(r.recognizedWords, [
+    for (final a in r.alternates) a.recognizedWords,
+  ], isFinal: r.finalResult);
 
   /// Tanınan metni işler. Kısmi sonuçta [_debounce] kadar bekler; son sonuçta
   /// ([isFinal]) hemen eşleştirir. Testler bunu platform kanalı olmadan çağırır.
@@ -207,7 +213,11 @@ class ReciteController extends Notifier<ReciteState> {
   /// araya boş sonuç koyar, yeni bölüm sıfırdan başlar ve son sonuç yalnız
   /// son bölümü taşır (emülatörde Husarî Fatiha 2-4 ile görüldü). Bölümler
   /// biriktirilir ki uzun ayetin tamamı eşleşsin ve duyulan metin kaybolmasın.
-  void onRecognized(String text, List<String> alternates, {bool isFinal = true}) {
+  void onRecognized(
+    String text,
+    List<String> alternates, {
+    bool isFinal = true,
+  }) {
     if (!ref.mounted) return;
     final segment = text.trim();
     if (segment.isEmpty) {
@@ -227,11 +237,15 @@ class ReciteController extends Notifier<ReciteState> {
     if (isFinal) {
       unawaited(_match(heard, others.toList()));
     } else {
-      _timer = Timer(_debounce, () => unawaited(_match(heard, others.toList())));
+      _timer = Timer(
+        _debounce,
+        () => unawaited(_match(heard, others.toList())),
+      );
     }
   }
 
-  static String _join(String a, String b) => a.isEmpty ? b : (b.isEmpty ? a : '$a $b');
+  static String _join(String a, String b) =>
+      a.isEmpty ? b : (b.isEmpty ? a : '$a $b');
 
   Future<void> _match(String heard, List<String> alternates) async {
     final matcher = ref.read(quranMatcherProvider).value;
@@ -240,9 +254,14 @@ class ReciteController extends Notifier<ReciteState> {
 
     var names = const <int, String>{};
     try {
-      names = {for (final s in await ref.read(surahsProvider.future)) s.number: s.nameTr};
+      names = {
+        for (final s in await ref.read(surahsProvider.future))
+          s.number: s.nameTr,
+      };
     } catch (e) {
-      debugPrint('Okuyarak Bul: sure adları okunamadı: $e'); // "Sure N" ile devam
+      debugPrint(
+        'Okuyarak Bul: sure adları okunamadı: $e',
+      ); // "Sure N" ile devam
     }
     // Bu arada daha yeni bir metin geldiyse eski sonucu yazma.
     if (!ref.mounted || state.heard != heard) return;
@@ -251,7 +270,11 @@ class ReciteController extends Notifier<ReciteState> {
     );
   }
 
-  static AyahMatch _toMatch(QuranMatcher matcher, QuranHit hit, Map<int, String> names) {
+  static AyahMatch _toMatch(
+    QuranMatcher matcher,
+    QuranHit hit,
+    Map<int, String> names,
+  ) {
     final verses = matcher.versesOf(hit);
     final name = names[hit.surah] ?? 'Sure ${hit.surah}';
     final range = hit.fromAyah == hit.toAyah
@@ -287,15 +310,24 @@ class ReciteController extends Notifier<ReciteState> {
     // (mesaj, engelli): engelli hatalar mikrofonu "kullanılamaz"a alır.
     final (message, blocked) = switch (e.errorMsg) {
       'error_no_match' => (_msgNoMatch, false),
-      'error_speech_timeout' => ('Ses duyulamadı. Mikrofona yaklaşıp tekrar deneyin.', false),
-      'error_recognizer_busy' => ('Ses tanıyıcı meşgul. Birkaç saniye sonra tekrar deneyin.', false),
+      'error_speech_timeout' => (
+        'Ses duyulamadı. Mikrofona yaklaşıp tekrar deneyin.',
+        false,
+      ),
+      'error_recognizer_busy' => (
+        'Ses tanıyıcı meşgul. Birkaç saniye sonra tekrar deneyin.',
+        false,
+      ),
       'error_network' ||
       'error_network_timeout' ||
       'error_server' ||
-      'error_server_disconnected' =>
-        ('Ses tanıma sunucusuna ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.', false),
+      'error_server_disconnected' => (
+        'Ses tanıma sunucusuna ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        false,
+      ),
       'error_insufficient_permissions' => (_msgUnavailable, true),
-      'error_language_not_supported' || 'error_language_unavailable' => (_msgNoArabic, true),
+      'error_language_not_supported' ||
+      'error_language_unavailable' => (_msgNoArabic, true),
       _ => _unknownError(e.errorMsg),
     };
     if (blocked) _localeId = null; // sonraki dokunuşta init() yeniden denesin
@@ -307,4 +339,6 @@ class ReciteController extends Notifier<ReciteState> {
 }
 
 final reciteControllerProvider =
-    NotifierProvider.autoDispose<ReciteController, ReciteState>(ReciteController.new);
+    NotifierProvider.autoDispose<ReciteController, ReciteState>(
+      ReciteController.new,
+    );

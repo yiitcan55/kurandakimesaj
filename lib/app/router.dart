@@ -11,10 +11,10 @@ import '../features/dua/dua_screen.dart';
 import '../features/esma/esma_screen.dart';
 import '../features/fasting/fasting_screen.dart';
 import '../features/holy_days/holy_days_screen.dart';
+import '../features/home/continue_state.dart';
 import '../features/home/home_screens.dart';
 import '../features/khatm/khatm_screen.dart';
 import '../features/learning/learning_screens.dart';
-import '../features/meal_edit/meal_edit_screen.dart';
 import '../features/moderation/moderation_screen.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../features/prayer/prayer_screen.dart';
@@ -56,55 +56,77 @@ final Map<String, WidgetBuilder> _featureBuilders = {
   '/khatm': (_) => const KhatmScreen(),
   '/collections': (_) => const CollectionsScreen(),
   '/ayah-finder': (_) => const AyahFinderScreen(),
-  '/meal-edit': (_) => const MealEditScreen(),
   '/zakat': (_) => const ZakatScreen(),
   '/mosque': (_) => const MosqueScreen(),
   '/donate': (_) => const DonateScreen(),
   '/dream': (_) => const DreamScreen(),
 };
 
+/// Widget dokunuşu (`homeWidget://prayer|ayah`) Android'de platform derin
+/// bağlantısı olarak router'a da düşer; eşleşen route olmadığı için
+/// "page not found" veriyordu. Diğer tüm yollar için `null` (dokunma).
+String? widgetDeepLinkRedirect(Uri uri) {
+  if (uri.scheme.toLowerCase() != 'homewidget') return null;
+  return uri.host == 'ayah' ? '/daily-ayah' : '/prayer';
+}
+
 /// go_router — 5 sekmeli StatefulShellRoute + tam ekran özellik route'ları.
 final routerProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: _rootKey,
     initialLocation: '/splash',
+    redirect: (_, state) => widgetDeepLinkRedirect(state.uri),
     routes: [
       // Akış geçişleri (yön taşımayan): fade-through.
       GoRoute(
         path: '/splash',
-        pageBuilder: (_, state) =>
-            AppPageTransitions.fadeThrough(key: state.pageKey, child: const SplashScreen()),
+        pageBuilder: (_, state) => AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const SplashScreen(),
+        ),
       ),
       GoRoute(
         path: '/setup',
-        pageBuilder: (_, state) =>
-            AppPageTransitions.fadeThrough(key: state.pageKey, child: const SetupScreen()),
+        pageBuilder: (_, state) => AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const SetupScreen(),
+        ),
       ),
       // Detay/tam ekran geçişleri (ileri-geri yön): shared-axis.
       GoRoute(
         path: '/auth',
-        pageBuilder: (_, state) =>
-            AppPageTransitions.sharedAxis(key: state.pageKey, child: const AuthScreen()),
+        pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
+          key: state.pageKey,
+          child: const AuthScreen(),
+        ),
       ),
       GoRoute(
         path: '/features',
         pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
-            key: state.pageKey, child: const FeaturesCatalogScreen()),
+          key: state.pageKey,
+          child: const FeaturesCatalogScreen(),
+        ),
       ),
       GoRoute(
         path: '/settings',
         pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
-            key: state.pageKey, child: const SettingsScreen()),
+          key: state.pageKey,
+          child: const SettingsScreen(),
+        ),
       ),
       GoRoute(
         path: '/blocked-users',
         pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
-            key: state.pageKey, child: const BlockedUsersScreen()),
+          key: state.pageKey,
+          child: const BlockedUsersScreen(),
+        ),
       ),
       GoRoute(
         path: '/moderation',
         pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
-            key: state.pageKey, child: const ModerationScreen()),
+          key: state.pageKey,
+          child: const ModerationScreen(),
+        ),
       ),
       // 5 sekmeli kabuk — her sekme kendi navigasyon yığınını korur.
       StatefulShellRoute.indexedStack(
@@ -114,13 +136,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             navigatorKey: _shellKey,
-            routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())],
+            routes: [
+              GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/feed', builder: (_, _) => const FeedScreen())],
+            routes: [
+              GoRoute(path: '/feed', builder: (_, _) => const FeedScreen()),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen())],
+            routes: [
+              GoRoute(
+                path: '/messages',
+                builder: (_, _) => const MessagesScreen(),
+              ),
+            ],
           ),
           StatefulShellBranch(
             routes: [
@@ -133,7 +164,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: _rootKey,
                     pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
                       key: state.pageKey,
-                      child: UserProfileScreen(userId: state.pathParameters['id']),
+                      child: UserProfileScreen(
+                        userId: state.pathParameters['id'],
+                      ),
                     ),
                   ),
                 ],
@@ -157,10 +190,27 @@ final routerProvider = Provider<GoRouter>((ref) {
                     description: f.description,
                     icon: f.icon,
                   );
-            return AppPageTransitions.sharedAxis(key: state.pageKey, child: child);
+            return AppPageTransitions.sharedAxis(
+              key: state.pageKey,
+              child: child,
+            );
           },
         ),
       ),
     ],
   );
+  // Ana sayfa "Kaldığın Yerden Devam Et": açılan her özellik route'unu kaydet.
+  final featureRoutes = {for (final f in kFeatures) f.route};
+  void recordRecent() {
+    final config = router.routerDelegate.currentConfiguration;
+    if (config.isEmpty) return;
+    final loc = config.last.matchedLocation;
+    if (featureRoutes.contains(loc)) {
+      ref.read(recentFeaturesProvider.notifier).record(loc);
+    }
+  }
+
+  router.routerDelegate.addListener(recordRecent);
+  ref.onDispose(() => router.routerDelegate.removeListener(recordRecent));
+  return router;
 });

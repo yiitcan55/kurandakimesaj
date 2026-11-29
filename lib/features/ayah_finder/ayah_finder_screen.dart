@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../data/repositories.dart';
 import '../../domain/models.dart';
@@ -9,14 +8,15 @@ import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../../ui/core/widgets.dart';
 import '../quran/quran_screens.dart';
-import '../studio/studio_screens.dart';
+import '../../ui/core/ayah_note.dart';
 import 'ayah_error_messages.dart';
 import 'ayah_finder_controller.dart';
 import 'recite_screen.dart';
 
 /// Ayet Bulucu — bir gönderinin ekran görüntüsünden/görselinden hangi Kur'an
 /// ayetinin geçtiğini bulur (görsel OCR) ya da sesli okunan ayeti dinleyip bulur
-/// ("Okuyarak Bul", `ReciteScreen`). Video yolu Meal Düzenle'dedir;
+/// ("Okuyarak Bul", `ReciteScreen`) ya da videodaki tilaveti cihazda tanır
+/// ("Videodan Bul", `findFromVideo`; Video Edit de aynısını kullanır);
 /// uygulama hiçbir platformdan içerik indirmez — bkz. Karar Günlüğü (App Store 5.2.3).
 class AyahFinderScreen extends ConsumerStatefulWidget {
   const AyahFinderScreen({super.key, this.initialImagePath});
@@ -35,20 +35,28 @@ class _AyahFinderScreenState extends ConsumerState<AyahFinderScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeInitialInput());
   }
 
-  /// Paylaş menüsünden gelen görseli bir kez tüketir; görsel yoksa false.
-  /// Video/bağlantı girdisine DOKUNULMAZ: onu Meal Düzenle tüketir; burada
-  /// temizlenirse soğuk başlatmada paylaşım kaybolur.
-  bool _consumeSharedImage() {
-    final image = ref.read(sharedAyahInputProvider)?.imagePath;
-    if (image == null || image.isEmpty) return false;
+  /// Paylaş menüsünden gelen girdiyi (görsel, video, bağlantı) bir kez
+  /// tüketir; girdi yoksa false.
+  bool _consumeShared() {
+    final input = ref.read(sharedAyahInputProvider);
+    if (input == null) return false;
+    final notifier = ref.read(ayahFinderProvider.notifier);
     ref.read(sharedAyahInputProvider.notifier).clear(); // bir kez tüket
-    ref.read(ayahFinderProvider.notifier).fromSharedImage(image);
+    if ((input.imagePath ?? '').isNotEmpty) {
+      notifier.fromSharedImage(input.imagePath!);
+    } else if ((input.videoPath ?? '').isNotEmpty) {
+      notifier.fromVideo(input.videoPath!);
+    } else if ((input.url ?? '').isNotEmpty) {
+      notifier.showLinkHint();
+    } else {
+      return false;
+    }
     return true;
   }
 
   /// Açılışta: paylaşılan görsel, yoksa constructor'dan gelen görsel.
   void _consumeInitialInput() {
-    if (_consumeSharedImage()) return;
+    if (_consumeShared()) return;
     final path = widget.initialImagePath;
     if (path != null && path.isNotEmpty) {
       ref.read(ayahFinderProvider.notifier).fromSharedImage(path);
@@ -57,9 +65,9 @@ class _AyahFinderScreenState extends ConsumerState<AyahFinderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Ekran AÇIKKEN gelen görsel paylaşımı: `app.dart` hedef rota zaten
-    // açıksa yeni ekran push etmez; girdiyi açık ekranın tüketmesi gerekir.
-    ref.listen(sharedAyahInputProvider, (_, _) => _consumeSharedImage());
+    // Ekran AÇIKKEN gelen paylaşım: `app.dart` hedef rota zaten açıksa yeni
+    // ekran push etmez; girdiyi açık ekranın tüketmesi gerekir.
+    ref.listen(sharedAyahInputProvider, (_, _) => _consumeShared());
     final result = ref.watch(ayahFinderProvider);
     final notifier = ref.read(ayahFinderProvider.notifier);
 
@@ -68,40 +76,42 @@ class _AyahFinderScreenState extends ConsumerState<AyahFinderScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppHeader(title: 'Ayet Bul'),
+            const AppHeader(title: 'Meal ve Tefsir Bul'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
                 children: [
                   Text(
-                    'Ayeti sesli oku ya da bir gönderinin ekran görüntüsünü '
-                    'veya görselini ver; hangi ayet olduğunu ve mealini bulalım.',
+                    'Beğendiğin bir videodaki, görseldeki ya da okuduğun ayeti '
+                    'bulalım; mealini ve tefsirini oku, dilersen kaydet.',
                     style: AppTypography.body(size: 14, color: AppColors.muted),
                   ),
                   const SizedBox(height: 18),
                   _SourceButton(
-                    key: const Key('ayahReciteTile'),
-                    icon: PhosphorIconsRegular.microphone,
-                    title: 'Okuyarak Bul',
-                    subtitle: 'Ayeti sesli oku, hangi ayet olduğunu bulalım',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const ReciteScreen()),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _SourceButton(
                     key: const Key('ayahVideoTile'),
                     icon: PhosphorIconsRegular.filmStrip,
-                    title: 'Videodan Meal',
-                    subtitle: 'Tilavet videosundaki ayetleri Meal Düzenle ile bul',
-                    onTap: () => context.push('/meal-edit'),
+                    title: 'Videodan Bul',
+                    subtitle: 'Tilavet videosundaki ayetler',
+                    onTap: notifier.fromGalleryVideo,
                   ),
                   const SizedBox(height: 12),
                   _SourceButton(
                     icon: PhosphorIconsRegular.scan,
-                    title: 'Galeriden Seç',
-                    subtitle: 'Ekran görüntüsü / görsel',
+                    title: 'Görselden Bul',
+                    subtitle: 'Ekran görüntüsü ya da görsel',
                     onTap: notifier.fromGallery,
+                  ),
+                  const SizedBox(height: 12),
+                  _SourceButton(
+                    key: const Key('ayahReciteTile'),
+                    icon: PhosphorIconsRegular.microphone,
+                    title: 'Okuyarak Bul',
+                    subtitle: 'Ayeti sesli oku',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ReciteScreen(),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 22),
                   result.when(
@@ -109,7 +119,8 @@ class _AyahFinderScreenState extends ConsumerState<AyahFinderScreen> {
                     // Repo tüm hataları sonuç nesnesine çevirir; buraya düşen
                     // istisna beklenmedik olandır (ör. dosya okunamadı) — kodla
                     // birlikte istisnanın kendisi de loglansın (Faz 1 dersi).
-                    error: (e, _) => _ErrorView(code: 'unexpected', detail: '$e'),
+                    error: (e, _) =>
+                        _ErrorView(code: 'unexpected', detail: '$e'),
                     data: (r) => r == null
                         ? const SizedBox.shrink()
                         : _ResultView(result: r),
@@ -168,7 +179,10 @@ class _SourceButton extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: AppColors.goldFaint, borderRadius: AppRadii.smAll),
+            decoration: BoxDecoration(
+              color: AppColors.goldFaint,
+              borderRadius: AppRadii.smAll,
+            ),
             child: Icon(icon, color: AppColors.goldInk),
           ),
           const SizedBox(width: 14),
@@ -176,10 +190,18 @@ class _SourceButton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: AppTypography.body(size: 16, weight: FontWeight.w600, color: AppColors.cream)),
-                Text(subtitle,
-                    style: AppTypography.body(size: 13, color: AppColors.muted)),
+                Text(
+                  title,
+                  style: AppTypography.body(
+                    size: 16,
+                    weight: FontWeight.w600,
+                    color: AppColors.cream,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: AppTypography.body(size: 13, color: AppColors.muted),
+                ),
               ],
             ),
           ),
@@ -204,13 +226,33 @@ class _ResultView extends StatelessWidget {
             message: 'Bir ayet tanındı ama içeriği getirilemedi. Tekrar dene.',
           );
         }
+        final range = result.range;
+        // Videodan: aralıktaki bütün ayetler sırayla okunur.
+        if (range != null && result.matches.length > 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${range.reference} · ${result.matches.length} ayet',
+                style: AppTypography.display(size: 22),
+              ),
+              const SizedBox(height: 12),
+              for (final m in result.matches) ...[
+                AyahMatchCard(match: m, primary: true),
+                const SizedBox(height: 12),
+              ],
+            ],
+          );
+        }
         return AyahMatchCard(match: result.matches.first, primary: true);
       case AyahFinderStatus.ambiguous:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Birden çok olası ayet bulundu — doğru olanı seç:',
-                style: AppTypography.body(size: 14, color: AppColors.cream2)),
+            Text(
+              'Birden çok olası ayet bulundu — doğru olanı seç:',
+              style: AppTypography.body(size: 14, color: AppColors.cream2),
+            ),
             const SizedBox(height: 12),
             for (final m in result.matches) ...[
               AyahMatchCard(match: m, primary: false),
@@ -219,9 +261,12 @@ class _ResultView extends StatelessWidget {
           ],
         );
       case AyahFinderStatus.notFound:
+        // Video yolu kodla döner (ör. speech_no_audio) — mesajı oradan.
+        if (result.errorCode != null) return _ErrorView(code: result.errorCode);
         return const EmptyState(
           icon: PhosphorIconsRegular.magnifyingGlassMinus,
-          message: 'Tanıyabildiğimiz bir ayet bulunamadı.\n'
+          message:
+              'Tanıyabildiğimiz bir ayet bulunamadı.\n'
               'Görselde ayetin net göründüğünden emin olup tekrar dene.',
         );
       case AyahFinderStatus.error:
@@ -246,12 +291,21 @@ class AyahMatchCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: Text(match.reference,
-                    style: AppTypography.body(size: 16, weight: FontWeight.w600, color: AppColors.goldInk)),
+                child: Text(
+                  match.reference,
+                  style: AppTypography.body(
+                    size: 16,
+                    weight: FontWeight.w600,
+                    color: AppColors.goldInk,
+                  ),
+                ),
               ),
               // Bilgi rozeti — tıklanabilir chip gibi görünmesin.
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.goldFaint,
                   borderRadius: BorderRadius.circular(999),
@@ -289,72 +343,55 @@ class AyahMatchCard extends ConsumerWidget {
             overflow: primary ? null : TextOverflow.ellipsis,
             style: AppTypography.body(size: 15, color: AppColors.cream),
           ),
-          const SizedBox(height: 16),
-          // Tek ana eylem + üç sade ikincil eylem (eskiden 5 eş ağırlıklı
-          // çerçeveli buton 2-3 satıra dağılıyordu; "Videoya Aktar" ile
-          // "Reels'te Paylaş" aynı stüdyo akışını açıyordu).
+          // Tefsir (Muhtasar) + varsa kısa not — okuyucudakiyle aynı bileşen.
+          AyahNote(
+            surah: match.surah,
+            ayah: match.ayah,
+            fg: AppColors.cream,
+            ink: AppColors.goldInk,
+          ),
+          const SizedBox(height: 14),
+          // Öğrenme ekranı: ana eylem Kaydet. Reels'e yayın Video Edit'te.
           FilledButton.icon(
-            key: const Key('ayahReelsButton'),
-            onPressed: () => _openStudio(context),
-            icon: const Icon(PhosphorIconsRegular.filmSlate),
-            label: const Text("Stüdyoda Paylaş"),
+            key: const Key('ayahSaveButton'),
+            onPressed: () async {
+              await ref
+                  .read(collectionsRepositoryProvider)
+                  .add(
+                    reference: match.reference,
+                    arabic: match.arabic,
+                    meal: match.meal,
+                  );
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Koleksiyonlara kaydedildi')),
+                );
+              }
+            },
+            icon: const Icon(PhosphorIconsRegular.bookmarkSimple),
+            label: const Text('Kaydet'),
           ),
           const SizedBox(height: 6),
           Row(
             children: [
               _ActionButton(
-                icon: PhosphorIconsRegular.bookmarkSimple,
-                label: 'Kaydet',
-                onTap: () async {
-                  await ref.read(collectionsRepositoryProvider).add(
-                        reference: match.reference,
-                        arabic: match.arabic,
-                        meal: match.meal,
-                      );
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Koleksiyonlara kaydedildi')),
-                    );
-                  }
-                },
-              ),
-              _ActionButton(
-                icon: PhosphorIconsRegular.export,
-                label: 'Paylaş',
-                onTap: () => ref.read(shareServiceProvider).shareText(
-                      '${match.arabic}\n\n${match.meal}\n\n— ${match.reference}',
-                      subject: match.reference,
-                    ),
-              ),
-              _ActionButton(
                 icon: PhosphorIconsRegular.bookOpen,
                 label: 'Okuyucuda Aç',
                 onTap: () => _openInReader(context, ref),
               ),
+              _ActionButton(
+                icon: PhosphorIconsRegular.export,
+                label: 'Paylaş',
+                onTap: () => ref
+                    .read(shareServiceProvider)
+                    .shareText(
+                      '${match.arabic}\n\n${match.meal}\n\n— ${match.reference}',
+                      subject: match.reference,
+                    ),
+              ),
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  /// Stüdyoyu ayet önyüklü açar; kullanıcı arka planı seçip yayınlar
-  /// (`createPost(kind: 'still')`, moderasyon için `status: 'pending'`).
-  ///
-  /// ÜÇÜNCÜ TARAF VİDEOSU KOPYALANMAZ: paylaşılan şey bizim ürettiğimiz
-  /// ayet kartıdır, kaynak gönderinin videosu/görseli değil (App Store 5.2.3).
-  /// "Videoya Aktar" ile aynı kapı — ikisi de aynı stüdyo akışına girer,
-  /// tek fark kullanıcının niyetini karşılayan etikettir.
-  void _openStudio(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => StudioScreen(
-          // Arapça ve meal AYRI: stüdyo Arapça'yı RTL/Amiri render eder ve
-          // yayınlarken `feed_posts.arabic` alanına ayrı gönderir.
-          initialArabic: match.arabic,
-          initialText: match.meal,
-          initialReference: match.reference,
-        ),
       ),
     );
   }
@@ -367,7 +404,8 @@ class AyahMatchCard extends ConsumerWidget {
     final surah = hits.first;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SurahReaderScreen(surah: surah, initialAyah: match.ayah),
+        builder: (_) =>
+            SurahReaderScreen(surah: surah, initialAyah: match.ayah),
       ),
     );
   }
@@ -433,11 +471,12 @@ class _ErrorView extends StatelessWidget {
     if (known == null) {
       debugPrint('AyahFinder hata: kod="$code" detay=${detail ?? '-'}');
     }
-    final (icon, message) = known ??
+    final (icon, message) =
+        known ??
         (
           PhosphorIconsRegular.question,
           'Beklenmedik bir hata oluştu. Tekrar dene; sorun sürerse '
-              'uygulamayı kapatıp yeniden açmayı dene.'
+              'uygulamayı kapatıp yeniden açmayı dene.',
         );
     return EmptyState(icon: icon, message: message);
   }

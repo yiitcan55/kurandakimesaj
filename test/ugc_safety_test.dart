@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kurandakimesaj/domain/studio_card.dart';
 import 'package:kurandakimesaj/data/backend_repositories.dart';
 import 'package:kurandakimesaj/domain/meal_cues.dart';
 import 'package:kurandakimesaj/data/repositories.dart' show prefsProvider;
@@ -62,8 +63,11 @@ class _FakeSocialRepository implements ISocialRepository {
   Future<List<FeedPost>> fetchReels() async => feedPosts;
 
   @override
-  Future<String> uploadPostMedia(Uint8List bytes, {required bool isVideo}) async =>
-      'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
+  Future<String> uploadPostMedia(
+    Uint8List bytes, {
+    required bool isVideo,
+    void Function(double)? onProgress,
+  }) async => 'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
 
   @override
   Future<void> createPost({
@@ -72,6 +76,7 @@ class _FakeSocialRepository implements ISocialRepository {
     required String meal,
     String topic = '',
     String caption = '',
+    List<String> tags = const [],
     String kind = 'still',
     String? mediaUrl,
     String? videoUrl,
@@ -79,6 +84,7 @@ class _FakeSocialRepository implements ISocialRepository {
     String? audioTrackId,
     List<MealCue>? mealCues,
     MealCueStyle? mealCueStyle,
+    StudioReelExtras? studio,
   }) async {}
 
   @override
@@ -107,8 +113,7 @@ class _FakeSocialRepository implements ISocialRepository {
   Future<void> blockUser(String userId) async => blockedUserIds.add(userId);
 
   @override
-  Future<void> unblockUser(String userId) async =>
-      unblockedUserIds.add(userId);
+  Future<void> unblockUser(String userId) async => unblockedUserIds.add(userId);
 
   @override
   Future<void> deletePost(String postId) async {}
@@ -137,58 +142,55 @@ void main() {
     // (görevde varsayılan "⋯ menüsü" yalnız yorumlarda gerçek — bkz. aşağıdaki
     // `_CommentTile` grubu). Burada gerçek davranışı test ediyoruz: aksiyon
     // ULAŞILABİLİR mi ve doğru argümanla repository'yi çağırıyor mu?
-    testWidgets(
-      'reel aksiyon rayında "Bildir" ulaşılabilir ve onaylanınca '
-      'repository.reportPost DOĞRU postId ile çağrılır',
-      (tester) async {
-        final gateway = _FakeGateway()..signedIn = true;
-        final fake = _FakeSocialRepository(
-          feedPosts: const [
-            FeedPost(
-              id: 'reel-1',
-              authorId: 'author-x',
-              authorName: 'Başka Yazar',
-              reference: '',
-              arabic: '',
-              meal: 'Bildirilecek içerik',
-              topic: '',
-              likeCount: 0,
-              likedByMe: false,
-            ),
-          ],
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              supabaseGatewayProvider.overrideWithValue(gateway),
-              socialRepositoryProvider.overrideWithValue(fake),
-            ],
-            child: const MaterialApp(home: FeedScreen()),
+    testWidgets('reel aksiyon rayında "Bildir" ulaşılabilir ve onaylanınca '
+        'repository.reportPost DOĞRU postId ile çağrılır', (tester) async {
+      final gateway = _FakeGateway()..signedIn = true;
+      final fake = _FakeSocialRepository(
+        feedPosts: const [
+          FeedPost(
+            id: 'reel-1',
+            authorId: 'author-x',
+            authorName: 'Başka Yazar',
+            reference: '',
+            arabic: '',
+            meal: 'Bildirilecek içerik',
+            topic: '',
+            likeCount: 0,
+            likedByMe: false,
           ),
-        );
-        await tester.pumpAndSettle();
+        ],
+      );
 
-        expect(find.text('Bildir'), findsOneWidget);
-        await tester.tap(find.byTooltip('Bu içeriği bildir'));
-        // NOT: `pumpAndSettle()` burada YETERSİZ — reel sayfasındaki sürekli
-        // dönen arka plan animasyonu (Ken Burns / mute ikonu) `pumpAndSettle`ın
-        // "artık bekleyen kare yok" sinyalini yanlış okumasına yol açıyor ve
-        // IconButton'ın InkResponse gecikmesi dolmadan diyalog kontrolüne
-        // geçiliyor (bugün düşülen tuzak — bkz. moderation_queue_test.dart'taki
-        // SnackBar notu, aynı desen). Sabit küçük pump'lar güvenilir.
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseGatewayProvider.overrideWithValue(gateway),
+            socialRepositoryProvider.overrideWithValue(fake),
+          ],
+          child: const MaterialApp(home: FeedScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        // Onay diyalogu — yanlışlıkla bildirmeyi engeller.
-        expect(find.text('İçeriği bildir'), findsOneWidget);
-        await tester.tap(find.widgetWithText(FilledButton, 'Bildir'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Bildir'), findsOneWidget);
+      await tester.tap(find.byTooltip('Bu içeriği bildir'));
+      // NOT: `pumpAndSettle()` burada YETERSİZ — reel sayfasındaki sürekli
+      // dönen arka plan animasyonu (Ken Burns / mute ikonu) `pumpAndSettle`ın
+      // "artık bekleyen kare yok" sinyalini yanlış okumasına yol açıyor ve
+      // IconButton'ın InkResponse gecikmesi dolmadan diyalog kontrolüne
+      // geçiliyor (bugün düşülen tuzak — bkz. moderation_queue_test.dart'taki
+      // SnackBar notu, aynı desen). Sabit küçük pump'lar güvenilir.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-        expect(fake.reportedPosts, ['reel-1']);
-      },
-    );
+      // Onay diyalogu — yanlışlıkla bildirmeyi engeller.
+      expect(find.text('İçeriği bildir'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bildir'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(fake.reportedPosts, ['reel-1']);
+    });
 
     for (final withCues in [true, false]) {
       testWidgets(
@@ -208,6 +210,10 @@ void main() {
                 topic: '',
                 likeCount: 0,
                 likedByMe: false,
+                // Cue'lu (tilavetsiz) altyazı video gönderisidir; video
+                // hazır olmadığı için oynatıcı yok (testin kurgusu bu).
+                kind: withCues ? 'video' : 'still',
+                videoUrl: withCues ? 'https://x/v.mp4' : null,
                 mealCues: withCues
                     ? const [MealCue(startSec: 0, endSec: 3, surah: 1, ayah: 1)]
                     : const [],
@@ -231,52 +237,49 @@ void main() {
       );
     }
 
-    testWidgets(
-      'reel aksiyon rayında "Engelle" ulaşılabilir ve onaylanınca '
-      'repository.blockUser DOĞRU authorId ile çağrılır',
-      (tester) async {
-        final gateway = _FakeGateway()..signedIn = true;
-        final fake = _FakeSocialRepository(
-          feedPosts: const [
-            FeedPost(
-              id: 'reel-2',
-              authorId: 'author-x',
-              authorName: 'Başka Yazar',
-              reference: '',
-              arabic: '',
-              meal: 'Engellenecek yazarın içeriği',
-              topic: '',
-              likeCount: 0,
-              likedByMe: false,
-            ),
-          ],
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              supabaseGatewayProvider.overrideWithValue(gateway),
-              socialRepositoryProvider.overrideWithValue(fake),
-            ],
-            child: const MaterialApp(home: FeedScreen()),
+    testWidgets('reel aksiyon rayında "Engelle" ulaşılabilir ve onaylanınca '
+        'repository.blockUser DOĞRU authorId ile çağrılır', (tester) async {
+      final gateway = _FakeGateway()..signedIn = true;
+      final fake = _FakeSocialRepository(
+        feedPosts: const [
+          FeedPost(
+            id: 'reel-2',
+            authorId: 'author-x',
+            authorName: 'Başka Yazar',
+            reference: '',
+            arabic: '',
+            meal: 'Engellenecek yazarın içeriği',
+            topic: '',
+            likeCount: 0,
+            likedByMe: false,
           ),
-        );
-        await tester.pumpAndSettle();
+        ],
+      );
 
-        expect(find.text('Engelle'), findsOneWidget);
-        await tester.tap(find.byTooltip('Kullanıcıyı engelle'));
-        // Bkz. yukarıdaki "Bildir" testindeki `pumpAndSettle` notu.
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseGatewayProvider.overrideWithValue(gateway),
+            socialRepositoryProvider.overrideWithValue(fake),
+          ],
+          child: const MaterialApp(home: FeedScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.text('Kullanıcıyı engelle'), findsWidgets);
-        await tester.tap(find.widgetWithText(FilledButton, 'Engelle'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Engelle'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kullanıcıyı engelle'));
+      // Bkz. yukarıdaki "Bildir" testindeki `pumpAndSettle` notu.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-        expect(fake.blockedUserIds, ['author-x']);
-      },
-    );
+      expect(find.text('Kullanıcıyı engelle'), findsWidgets);
+      await tester.tap(find.widgetWithText(FilledButton, 'Engelle'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(fake.blockedUserIds, ['author-x']);
+    });
   });
 
   group('Yorumda Bildir/Engelle — `_CommentTile` "⋯" menüsü', () {
@@ -325,48 +328,45 @@ void main() {
       },
     );
 
-    testWidgets(
-      '"⋯" yorum menüsünden "Kullanıcıyı engelle" ulaşılabilir ve '
-      'repository.blockUser DOĞRU authorId ile çağrılır',
-      (tester) async {
-        final gateway = _FakeGateway()..signedIn = true;
-        final fake = _FakeSocialRepository(
-          comments: [
-            Comment(
-              id: 'comment-2',
-              authorId: 'author-y',
-              authorName: 'Yorumcu',
-              body: 'Yazarı engellenecek yorum',
-              createdAt: DateTime(2026, 1, 1),
-            ),
-          ],
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              supabaseGatewayProvider.overrideWithValue(gateway),
-              socialRepositoryProvider.overrideWithValue(fake),
-            ],
-            child: MaterialApp(
-              home: Scaffold(body: CommentsSheet(postId: 'post-1')),
-            ),
+    testWidgets('"⋯" yorum menüsünden "Kullanıcıyı engelle" ulaşılabilir ve '
+        'repository.blockUser DOĞRU authorId ile çağrılır', (tester) async {
+      final gateway = _FakeGateway()..signedIn = true;
+      final fake = _FakeSocialRepository(
+        comments: [
+          Comment(
+            id: 'comment-2',
+            authorId: 'author-y',
+            authorName: 'Yorumcu',
+            body: 'Yazarı engellenecek yorum',
+            createdAt: DateTime(2026, 1, 1),
           ),
-        );
-        await tester.pumpAndSettle();
+        ],
+      );
 
-        await tester.tap(find.byKey(const Key('comment_menu')));
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseGatewayProvider.overrideWithValue(gateway),
+            socialRepositoryProvider.overrideWithValue(fake),
+          ],
+          child: MaterialApp(
+            home: Scaffold(body: CommentsSheet(postId: 'post-1')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Kullanıcıyı engelle'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('comment_menu')));
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Engelle'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('Kullanıcıyı engelle'));
+      await tester.pumpAndSettle();
 
-        expect(fake.blockedUserIds, ['author-y']);
-      },
-    );
+      await tester.tap(find.widgetWithText(FilledButton, 'Engelle'));
+      await tester.pumpAndSettle();
+
+      expect(fake.blockedUserIds, ['author-y']);
+    });
   });
 
   group(
@@ -406,17 +406,18 @@ void main() {
         },
       );
 
-      testWidgets(
-        'engellenen yazarın reel\'i FeedScreen akışında GÖSTERİLMEZ '
-        '(repository zaten filtrelenmiş listeyi döndürdüğünde)',
-        (tester) async {
-          final gateway = _FakeGateway()..signedIn = true;
-          // Gerçek `SocialRepository.fetchReels` sunucudan gelen listeyi
-          // `filterBlockedFeedPosts` ile süzer (bkz. backend_repositories.dart);
-          // burada fake bu SÖZLEŞMEYİ taklit ediyor — yalnız süzülmüş sonucu
-          // döndürür, engellenen yazarın içeriği hiç fetchReels() listesinde yok.
-          final fake = _FakeSocialRepository(
-            feedPosts: filterBlockedFeedPosts(const [
+      testWidgets('engellenen yazarın reel\'i FeedScreen akışında GÖSTERİLMEZ '
+          '(repository zaten filtrelenmiş listeyi döndürdüğünde)', (
+        tester,
+      ) async {
+        final gateway = _FakeGateway()..signedIn = true;
+        // Gerçek `SocialRepository.fetchReels` sunucudan gelen listeyi
+        // `filterBlockedFeedPosts` ile süzer (bkz. backend_repositories.dart);
+        // burada fake bu SÖZLEŞMEYİ taklit ediyor — yalnız süzülmüş sonucu
+        // döndürür, engellenen yazarın içeriği hiç fetchReels() listesinde yok.
+        final fake = _FakeSocialRepository(
+          feedPosts: filterBlockedFeedPosts(
+            const [
               FeedPost(
                 id: 'blocked-post',
                 authorId: 'blocked-author',
@@ -439,40 +440,9 @@ void main() {
                 likeCount: 0,
                 likedByMe: false,
               ),
-            ], {'blocked-author'}),
-          );
-
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                supabaseGatewayProvider.overrideWithValue(gateway),
-                socialRepositoryProvider.overrideWithValue(fake),
-              ],
-              child: const MaterialApp(home: FeedScreen()),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          expect(find.text('Akışta görünmeli'), findsWidgets);
-          expect(find.text('AKIŞTA GÖRÜNMEMELİ'), findsNothing);
-        },
-      );
-    },
-  );
-
-  group('/blocked-users — liste + Engeli kaldır (Apple Guideline 1.2, madde 4)', () {
-    testWidgets(
-      'engellenen kullanıcı listelenir ve "Engeli kaldır" onaylanınca '
-      'repository.unblockUser DOĞRU userId ile çağrılır',
-      (tester) async {
-        final gateway = _FakeGateway()..signedIn = true;
-        final fake = _FakeSocialRepository(
-          blockedUserRows: const [
-            {
-              'blocked_id': 'u1',
-              'profiles': {'display_name': 'Ali Veli'},
-            },
-          ],
+            ],
+            {'blocked-author'},
+          ),
         );
 
         await tester.pumpWidget(
@@ -481,84 +451,115 @@ void main() {
               supabaseGatewayProvider.overrideWithValue(gateway),
               socialRepositoryProvider.overrideWithValue(fake),
             ],
-            child: const MaterialApp(home: BlockedUsersScreen()),
+            child: const MaterialApp(home: FeedScreen()),
           ),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Ali Veli'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('unblock-u1')));
-        await tester.pumpAndSettle();
+        expect(find.text('Akışta görünmeli'), findsWidgets);
+        expect(find.text('AKIŞTA GÖRÜNMEMELİ'), findsNothing);
+      });
+    },
+  );
 
-        // Onay diyalogu — yanlışlıkla engeli kaldırmayı engeller.
-        await tester.tap(find.widgetWithText(FilledButton, 'Engeli kaldır'));
-        await tester.pumpAndSettle();
+  group(
+    '/blocked-users — liste + Engeli kaldır (Apple Guideline 1.2, madde 4)',
+    () {
+      testWidgets(
+        'engellenen kullanıcı listelenir ve "Engeli kaldır" onaylanınca '
+        'repository.unblockUser DOĞRU userId ile çağrılır',
+        (tester) async {
+          final gateway = _FakeGateway()..signedIn = true;
+          final fake = _FakeSocialRepository(
+            blockedUserRows: const [
+              {
+                'blocked_id': 'u1',
+                'profiles': {'display_name': 'Ali Veli'},
+              },
+            ],
+          );
 
-        expect(fake.unblockedUserIds, ['u1']);
-      },
-    );
-  });
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                supabaseGatewayProvider.overrideWithValue(gateway),
+                socialRepositoryProvider.overrideWithValue(fake),
+              ],
+              child: const MaterialApp(home: BlockedUsersScreen()),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Ali Veli'), findsOneWidget);
+          await tester.tap(find.byKey(const Key('unblock-u1')));
+          await tester.pumpAndSettle();
+
+          // Onay diyalogu — yanlışlıkla engeli kaldırmayı engeller.
+          await tester.tap(find.widgetWithText(FilledButton, 'Engeli kaldır'));
+          await tester.pumpAndSettle();
+
+          expect(fake.unblockedUserIds, ['u1']);
+        },
+      );
+    },
+  );
 
   group(
     'Ayarlar — "İçerik moderasyonu" satırı yalnız is_admin=true iken görünür',
     () {
-      testWidgets(
-        'is_admin=false (veya yok) iken "İçerik moderasyonu" satırı '
-        'GÖRÜNMEZ; "Engellenen kullanıcılar" satırı her zaman görünür',
-        (tester) async {
-          SharedPreferences.setMockInitialValues({});
-          final prefs = await SharedPreferences.getInstance();
+      testWidgets('is_admin=false (veya yok) iken "İçerik moderasyonu" satırı '
+          'GÖRÜNMEZ; "Engellenen kullanıcılar" satırı her zaman görünür', (
+        tester,
+      ) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
 
-          // SettingsScreen'in `ListView(children:)`si de (StudioScreen ile
-          // aynı sebep — bkz. rights_gate_test.dart notu) viewport'a göre
-          // TEMBEL mount olur; "Güvenlik" bölümü listenin epey aşağısında.
-          // Yüzeyi tüm içeriği kapsayacak kadar büyütüyoruz.
-          await tester.binding.setSurfaceSize(const Size(400, 3000));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+        // SettingsScreen'in `ListView(children:)`si de (StudioScreen ile
+        // aynı sebep — bkz. rights_gate_test.dart notu) viewport'a göre
+        // TEMBEL mount olur; "Güvenlik" bölümü listenin epey aşağısında.
+        // Yüzeyi tüm içeriği kapsayacak kadar büyütüyoruz.
+        await tester.binding.setSurfaceSize(const Size(400, 3000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                prefsProvider.overrideWithValue(prefs),
-                myProfileProvider.overrideWith(
-                  (ref) async => {'is_admin': false},
-                ),
-              ],
-              child: const MaterialApp(home: SettingsScreen()),
-            ),
-          );
-          await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              prefsProvider.overrideWithValue(prefs),
+              myProfileProvider.overrideWith(
+                (ref) async => {'is_admin': false},
+              ),
+            ],
+            child: const MaterialApp(home: SettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          expect(find.text('İçerik moderasyonu'), findsNothing);
-          expect(find.text('Engellenen kullanıcılar'), findsOneWidget);
-        },
-      );
+        expect(find.text('İçerik moderasyonu'), findsNothing);
+        expect(find.text('Engellenen kullanıcılar'), findsOneWidget);
+      });
 
-      testWidgets(
-        'is_admin=true iken "İçerik moderasyonu" satırı GÖRÜNÜR',
-        (tester) async {
-          SharedPreferences.setMockInitialValues({});
-          final prefs = await SharedPreferences.getInstance();
+      testWidgets('is_admin=true iken "İçerik moderasyonu" satırı GÖRÜNÜR', (
+        tester,
+      ) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
 
-          await tester.binding.setSurfaceSize(const Size(400, 3000));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(const Size(400, 3000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                prefsProvider.overrideWithValue(prefs),
-                myProfileProvider.overrideWith(
-                  (ref) async => {'is_admin': true},
-                ),
-              ],
-              child: const MaterialApp(home: SettingsScreen()),
-            ),
-          );
-          await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              prefsProvider.overrideWithValue(prefs),
+              myProfileProvider.overrideWith((ref) async => {'is_admin': true}),
+            ],
+            child: const MaterialApp(home: SettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          expect(find.text('İçerik moderasyonu'), findsOneWidget);
-        },
-      );
+        expect(find.text('İçerik moderasyonu'), findsOneWidget);
+      });
     },
   );
 }

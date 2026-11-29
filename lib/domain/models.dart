@@ -146,13 +146,13 @@ class AyahMatch {
   final double confidence; // 0..1
 
   factory AyahMatch.fromJson(Map<String, dynamic> j) => AyahMatch(
-        reference: (j['reference'] ?? '').toString(),
-        surah: (j['surah'] as num?)?.toInt() ?? 0,
-        ayah: (j['ayah'] as num?)?.toInt() ?? 0,
-        arabic: (j['arabic'] ?? '').toString(),
-        meal: (j['meal'] ?? '').toString(),
-        confidence: (j['confidence'] as num?)?.toDouble() ?? 0,
-      );
+    reference: (j['reference'] ?? '').toString(),
+    surah: (j['surah'] as num?)?.toInt() ?? 0,
+    ayah: (j['ayah'] as num?)?.toInt() ?? 0,
+    arabic: (j['arabic'] ?? '').toString(),
+    meal: (j['meal'] ?? '').toString(),
+    confidence: (j['confidence'] as num?)?.toDouble() ?? 0,
+  );
 }
 
 /// Videodan tanınan ayet ARALIĞI (ör. Yasin 58-61) — cihaz tanıyıcısı (`analyzeRecitation`).
@@ -174,11 +174,11 @@ class AyahRange {
   bool get isSingle => fromAyah == toAyah;
 
   factory AyahRange.fromJson(Map<String, dynamic> j) => AyahRange(
-        surah: (j['surah'] as num?)?.toInt() ?? 0,
-        fromAyah: (j['fromAyah'] as num?)?.toInt() ?? 0,
-        toAyah: (j['toAyah'] as num?)?.toInt() ?? 0,
-        reference: (j['reference'] ?? '').toString(),
-      );
+    surah: (j['surah'] as num?)?.toInt() ?? 0,
+    fromAyah: (j['fromAyah'] as num?)?.toInt() ?? 0,
+    toAyah: (j['toAyah'] as num?)?.toInt() ?? 0,
+    reference: (j['reference'] ?? '').toString(),
+  );
 }
 
 /// "Videonun kaçıncı saniyesinde hangi ayet okunuyor" — cihaz tanıyıcısı (`analyzeRecitation`).
@@ -208,7 +208,8 @@ class AyahTimelineEntry {
     return '$m:$s';
   }
 
-  factory AyahTimelineEntry.fromJson(Map<String, dynamic> j) => AyahTimelineEntry(
+  factory AyahTimelineEntry.fromJson(Map<String, dynamic> j) =>
+      AyahTimelineEntry(
         startSec: (j['startSec'] as num?)?.toDouble() ?? 0,
         endSec: (j['endSec'] as num?)?.toDouble() ?? 0,
         surah: (j['surah'] as num?)?.toInt() ?? 0,
@@ -246,32 +247,30 @@ class AyahFinderResult {
   final List<AyahTimelineEntry> timeline;
 
   factory AyahFinderResult.fromJson(Map<String, dynamic> j) => AyahFinderResult(
-        status: AyahFinderStatus.values.firstWhere(
-          (s) => s.name == j['status'],
-          orElse: () => AyahFinderStatus.error,
-        ),
-        matches: ((j['matches'] as List?) ?? const [])
-            .map((e) => AyahMatch.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(growable: false),
-        extractedArabic: (j['extractedArabic'] ?? '').toString(),
-        errorCode: j['errorCode']?.toString(),
-        range: j['range'] is Map
-            ? AyahRange.fromJson((j['range'] as Map).cast<String, dynamic>())
-            : null,
-        timeline: ((j['timeline'] as List?) ?? const [])
-            .map((e) =>
-                AyahTimelineEntry.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(growable: false),
-      );
+    status: AyahFinderStatus.values.firstWhere(
+      (s) => s.name == j['status'],
+      orElse: () => AyahFinderStatus.error,
+    ),
+    matches: ((j['matches'] as List?) ?? const [])
+        .map((e) => AyahMatch.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(growable: false),
+    extractedArabic: (j['extractedArabic'] ?? '').toString(),
+    errorCode: j['errorCode']?.toString(),
+    range: j['range'] is Map
+        ? AyahRange.fromJson((j['range'] as Map).cast<String, dynamic>())
+        : null,
+    timeline: ((j['timeline'] as List?) ?? const [])
+        .map(
+          (e) => AyahTimelineEntry.fromJson((e as Map).cast<String, dynamic>()),
+        )
+        .toList(growable: false),
+  );
 }
 
 /// Kıble yönü bilgisi — Kâbe açısı + cihaz pusula yönü.
 @immutable
 class QiblaInfo {
-  const QiblaInfo({
-    required this.qiblaBearing,
-    required this.deviceHeading,
-  });
+  const QiblaInfo({required this.qiblaBearing, required this.deviceHeading});
 
   /// Kuzeyden Kâbe'ye derece (0..360).
   final double qiblaBearing;

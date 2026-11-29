@@ -12,6 +12,7 @@ import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../../ui/core/widgets.dart';
 import '../prayer/prayer_screen.dart';
+import '../../domain/turkish_text.dart';
 
 /// Kaza oruç sayacı — prefs ile kalıcı.
 class KazaController extends Notifier<int> {
@@ -45,7 +46,10 @@ class FastingScreen extends ConsumerWidget {
             Expanded(
               child: dayAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (day) {
                   final imsak = day.slots.firstWhere((s) => s.name == 'İmsak');
                   final iftar = day.slots.firstWhere((s) => s.name == 'Akşam');
@@ -56,10 +60,19 @@ class FastingScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _FastingCountdown(imsak: imsak, iftar: iftar, tomorrowFajr: day.tomorrowFajr),
+                            _FastingCountdown(
+                              imsak: imsak,
+                              iftar: iftar,
+                              tomorrowFajr: day.tomorrowFajr,
+                            ),
                             const SizedBox(height: 8),
-                            Text(day.locationLabel,
-                                style: AppTypography.body(size: 13, color: AppColors.cream2)),
+                            Text(
+                              day.locationLabel,
+                              style: AppTypography.body(
+                                size: 13,
+                                color: AppColors.cream2,
+                              ),
+                            ),
                           ],
                         ),
                       ).animate().fadeIn(duration: AppDurations.normal),
@@ -84,26 +97,50 @@ class FastingScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 22),
-                      const SectionLabel(title: 'Kaza Oruçları', eyebrow: 'Takip'),
+                      const SectionLabel(
+                        title: 'Kaza Oruçları',
+                        eyebrow: 'Takip',
+                      ),
                       const SizedBox(height: 12),
                       AppCard(
                         child: Row(
                           children: [
-                            Icon(PhosphorIconsRegular.calendarCheck, color: AppColors.goldInk),
+                            Icon(
+                              PhosphorIconsRegular.calendarCheck,
+                              color: AppColors.goldInk,
+                            ),
                             const SizedBox(width: 14),
                             Expanded(
-                              child: Text('Kalan kaza orucu',
-                                  style: AppTypography.body(size: 15, color: AppColors.cream)),
+                              child: Text(
+                                'Kalan kaza orucu',
+                                style: AppTypography.body(
+                                  size: 15,
+                                  color: AppColors.cream,
+                                ),
+                              ),
                             ),
                             IconButton(
-                              onPressed: () => ref.read(kazaProvider.notifier).set(kaza - 1),
-                              icon: Icon(PhosphorIconsRegular.minusCircle, color: AppColors.goldInk),
+                              onPressed: () =>
+                                  ref.read(kazaProvider.notifier).set(kaza - 1),
+                              icon: Icon(
+                                PhosphorIconsRegular.minusCircle,
+                                color: AppColors.goldInk,
+                              ),
                             ),
-                            Text('$kaza',
-                                style: AppTypography.display(size: 24, color: AppColors.goldInk)),
+                            Text(
+                              '$kaza',
+                              style: AppTypography.display(
+                                size: 24,
+                                color: AppColors.goldInk,
+                              ),
+                            ),
                             IconButton(
-                              onPressed: () => ref.read(kazaProvider.notifier).set(kaza + 1),
-                              icon: Icon(PhosphorIconsRegular.plusCircle, color: AppColors.goldInk),
+                              onPressed: () =>
+                                  ref.read(kazaProvider.notifier).set(kaza + 1),
+                              icon: Icon(
+                                PhosphorIconsRegular.plusCircle,
+                                color: AppColors.goldInk,
+                              ),
                             ),
                           ],
                         ),
@@ -112,7 +149,10 @@ class FastingScreen extends ConsumerWidget {
                       AppCard(
                         child: Text(
                           'İmsakiye vakitleri konumunuza göre adhan ile (Türkiye/Diyanet yöntemi) hesaplanır. Ramazan ayında sahur ve iftar vakitleri burada güncellenir.',
-                          style: AppTypography.body(size: 13.5, color: AppColors.muted),
+                          style: AppTypography.body(
+                            size: 13.5,
+                            color: AppColors.muted,
+                          ),
                         ),
                       ),
                     ],
@@ -128,7 +168,11 @@ class FastingScreen extends ConsumerWidget {
 }
 
 class _FastingCountdown extends StatefulWidget {
-  const _FastingCountdown({required this.imsak, required this.iftar, this.tomorrowFajr});
+  const _FastingCountdown({
+    required this.imsak,
+    required this.iftar,
+    this.tomorrowFajr,
+  });
   final PrayerSlot imsak;
   final PrayerSlot iftar;
   final DateTime? tomorrowFajr;
@@ -164,7 +208,8 @@ class _FastingCountdownState extends State<_FastingCountdown> {
       target = widget.iftar.time;
     } else {
       label = 'Sahura (imsak) kalan';
-      target = widget.tomorrowFajr ?? widget.imsak.time.add(const Duration(days: 1));
+      target =
+          widget.tomorrowFajr ?? widget.imsak.time.add(const Duration(days: 1));
     }
     final r = target.difference(now);
     final hhmmss =
@@ -172,18 +217,26 @@ class _FastingCountdownState extends State<_FastingCountdown> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: AppTypography.eyebrow()),
+        Text(trUpper(label), style: AppTypography.eyebrow()),
         const SizedBox(height: 6),
-        Text(hhmmss,
-            style: AppTypography.display(size: 36, color: AppColors.goldInk)
-                .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+        Text(
+          hhmmss,
+          style: AppTypography.display(
+            size: 36,
+            color: AppColors.goldInk,
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
       ],
     );
   }
 }
 
 class _TimeCard extends StatelessWidget {
-  const _TimeCard({required this.icon, required this.label, required this.time});
+  const _TimeCard({
+    required this.icon,
+    required this.label,
+    required this.time,
+  });
   final IconData icon;
   final String label;
   final String time;
@@ -196,8 +249,14 @@ class _TimeCard extends StatelessWidget {
         children: [
           Icon(icon, color: AppColors.goldInk),
           const SizedBox(height: 10),
-          Text(time, style: AppTypography.display(size: 26, color: AppColors.goldInk)),
-          Text(label, style: AppTypography.body(size: 12.5, color: AppColors.muted)),
+          Text(
+            time,
+            style: AppTypography.display(size: 26, color: AppColors.goldInk),
+          ),
+          Text(
+            label,
+            style: AppTypography.body(size: 12.5, color: AppColors.muted),
+          ),
         ],
       ),
     );

@@ -50,27 +50,27 @@ Future<void> _pumpStudio(
         socialRepositoryProvider.overrideWithValue(repo),
         supabaseGatewayProvider.overrideWithValue(_FakeGateway()),
       ],
-      child: const MaterialApp(
-        home: StudioScreen(
-          initialArabic: 'وَبَشِّرِ الصَّابِرِينَ',
-          initialText: 'Sabredenleri müjdele',
-          initialReference: 'Bakara, 155',
-        ),
-      ),
+      child: const MaterialApp(home: StudioScreen()),
     ),
   );
+  await tester.pumpAndSettle();
+  // Yayınlanacak içerik: araç çubuğundan bir yazı katmanı.
+  await tester.tap(find.byKey(const Key('studio_tool_text')));
   await tester.pumpAndSettle();
 }
 
 /// Formu butonlar görünene kadar kaydır — kullanıcının gerçek telefonda
 /// yapmak ZORUNDA olduğu hareket. Sabit `drag` yerine `scrollUntilVisible`:
 /// tembel listede hedef henüz mount edilmemiş olabilir.
+/// Dikey form listesi (araç çubuğu da yatay bir Scrollable içerir).
+final Finder _formList = find
+    .byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    )
+    .first;
+
 Future<void> _scrollTo(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(
-    target,
-    300,
-    scrollable: find.byType(Scrollable).first,
-  );
+  await tester.scrollUntilVisible(target, 300, scrollable: _formList);
   await tester.pumpAndSettle();
 }
 
@@ -122,12 +122,25 @@ Future<void> _publishStill(
   required Size surface,
 }) async {
   await _pumpStudio(tester, repo, surface: surface);
+  await _selectTag(tester);
   await _scrollTo(tester, find.byKey(const Key('studio_rights_checkbox')));
   await tester.tap(find.byKey(const Key('studio_rights_checkbox')));
   await tester.pumpAndSettle();
   await _scrollTo(tester, find.text("Reels'e Yayınla"));
   await tester.tap(find.text("Reels'e Yayınla"));
   await _settle(tester);
+}
+
+/// Etiket (1–3) zorunlu — yayından önce bir etiket seç.
+Future<void> _selectTag(WidgetTester tester) async {
+  // Telif kutusundan ÖNCE çağrılır: etiket onun üstünde, _scrollTo yalnız
+  // aşağı kaydırır ve tembel ListView geride kalanı söker.
+  await _scrollTo(tester, find.byKey(const Key('reel_tag_picker_toggle')));
+  await tester.tap(find.byKey(const Key('reel_tag_picker_toggle')));
+  await tester.pumpAndSettle();
+  await _scrollTo(tester, find.byKey(const Key('reel_tag_sabir')));
+  await tester.tap(find.byKey(const Key('reel_tag_sabir')));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -154,11 +167,12 @@ void main() {
 
       final bytes = repo.lastBytes;
       expect(bytes, isNotNull, reason: 'PNG baytları yüklenmedi');
-      expect(
-        bytes!.sublist(0, 4),
-        [0x89, 0x50, 0x4E, 0x47],
-        reason: 'Yüklenen şey PNG değil',
-      );
+      expect(bytes!.sublist(0, 4), [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+      ], reason: 'Yüklenen şey PNG değil');
       // 360 px tuval × pixelRatio 3.0 → Story çıktısı tam 1080 px geniş.
       expect(_pngWidth(bytes), 1080);
     }),
@@ -178,11 +192,15 @@ void main() {
       final repo = RecordingSocialRepository();
       await _pumpStudio(tester, repo, surface: const Size(390, 760));
 
-      // Metin alanına ulaşmak önizlemeyi zaten boyama alanının dışına atar.
-      final field = find.byType(TextField).first;
-      await _scrollTo(tester, field);
-      await tester.enterText(field, 'Sabredenlerle beraberdir');
+      // Katmanın yazı alanına ulaşmak önizlemeyi boyama alanının dışına atar.
+      await _scrollTo(tester, find.byKey(const Key('layer_text_field')));
+      await tester.enterText(
+        find.byKey(const Key('layer_text_field')),
+        'Sabredenlerle beraberdir',
+      );
       await tester.pumpAndSettle();
+
+      await _selectTag(tester);
 
       await _scrollTo(tester, find.byKey(const Key('studio_rights_checkbox')));
       await tester.tap(find.byKey(const Key('studio_rights_checkbox')));
@@ -211,19 +229,19 @@ void main() {
     }),
   );
 
-  // `_export` ("PNG Kaydet") ile `_publish` AYNI `_renderPng()`'den besleniyor,
+  // `_exportMp4` ("Reelsi kaydet") ile `_publish` AYNI `_renderPng()`'den besleniyor,
   // ama `_export` hatayı yutup sessizce dönüyor: davranışsal bir assert
   // bulunamıyor (paylaşım kanalı testte yok, çıktı dosyası gözlenebilir değil).
   // Bunun yerine iki yolun da dayandığı YAPISAL değişmezi kilitliyoruz:
   // önizleme, kaydırılan listenin İÇİNDE olmamalı. Listeye geri taşınırsa bu
   // test düşer — `_export` yolunu koruyan gerçek kapı budur.
   testWidgets(
-    'Önizleme tuvali kaydırılan listenin DIŞINDA durur — "PNG Kaydet" ve '
+    'Önizleme tuvali kaydırılan listenin DIŞINDA durur — "Reelsi kaydet" ve '
     'yayınlama aynı kökten beslendiği için ikisini birden korur',
     (tester) async => _fontSafe(() async {
       final repo = RecordingSocialRepository();
       await _pumpStudio(tester, repo, surface: const Size(390, 760));
-      await _scrollTo(tester, find.byKey(const Key('studio_export_png')));
+      await _scrollTo(tester, find.byKey(const Key('studio_export_mp4')));
 
       const canvas = Key('studio_preview_canvas');
       expect(
@@ -232,10 +250,7 @@ void main() {
         reason: 'Önizleme tuvali ağaçtan kayboldu',
       );
       expect(
-        find.descendant(
-          of: find.byType(Scrollable).first,
-          matching: find.byKey(canvas),
-        ),
+        find.descendant(of: _formList, matching: find.byKey(canvas)),
         findsNothing,
         reason:
             'Önizleme tembel ListView içine geri taşınmış: kaydırılınca '

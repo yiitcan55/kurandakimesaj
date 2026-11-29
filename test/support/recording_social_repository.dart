@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:kurandakimesaj/domain/studio_card.dart';
 import 'package:kurandakimesaj/data/backend_repositories.dart';
 import 'package:kurandakimesaj/domain/meal_cues.dart';
 
@@ -23,9 +24,11 @@ class RecordingSocialRepository implements ISocialRepository {
 
   @override
   Future<String> uploadPostMedia(
-    Uint8List bytes,
-    {required bool isVideo}
-  ) async {
+    Uint8List bytes, {
+    required bool isVideo,
+    void Function(double)? onProgress,
+  }) async {
+    onProgress?.call(1);
     uploads.add(isVideo);
     lastBytes = bytes;
     return 'https://cdn.example.com/media.${isVideo ? 'mp4' : 'png'}';
@@ -38,6 +41,7 @@ class RecordingSocialRepository implements ISocialRepository {
     required String meal,
     String topic = '',
     String caption = '',
+    List<String> tags = const [],
     String kind = 'still',
     String? mediaUrl,
     String? videoUrl,
@@ -45,6 +49,7 @@ class RecordingSocialRepository implements ISocialRepository {
     String? audioTrackId,
     List<MealCue>? mealCues,
     MealCueStyle? mealCueStyle,
+    StudioReelExtras? studio,
   }) async {
     if (createError != null) throw createError!;
     lastMealCues = mealCues;
@@ -54,11 +59,13 @@ class RecordingSocialRepository implements ISocialRepository {
       'arabic': arabic,
       'meal': meal,
       'caption': caption,
+      'tags': tags,
       'kind': kind,
       'mediaUrl': mediaUrl,
       'videoUrl': videoUrl,
       'templateId': templateId,
       'audioTrackId': audioTrackId,
+      'studio': studio,
     };
   }
 

@@ -133,7 +133,8 @@ void main() {
 
   group('splitMealPages', () {
     test('hiçbir kelimeyi kaybetmez ve sınırı aşmaz', () {
-      const meal = "Rahman ve Rahim olan Allah'ın adıyla. Hamd, "
+      const meal =
+          "Rahman ve Rahim olan Allah'ın adıyla. Hamd, "
           "âlemlerin Rabbi Allah'a mahsustur.";
       final pages = splitMealPages(meal, maxChars: 20);
       expect(pages.join(' '), meal);
@@ -167,11 +168,36 @@ void main() {
       expect(MealCue.listFromJson(null), isEmpty);
       expect(MealCue.listFromJson('x'), isEmpty);
       expect(MealCue.listFromJson([1]), isEmpty);
-      expect(MealCue.listFromJson([{'s': 0, 'e': 1, 'su': 1}]), isEmpty);
-      expect(MealCue.listFromJson([{'s': 'a', 'e': 1, 'su': 1, 'a': 1}]), isEmpty);
-      expect(MealCue.listFromJson([{'s': 0, 'e': 1, 'su': 115, 'a': 1}]), isEmpty);
-      expect(MealCue.listFromJson([{'s': 0, 'e': 1, 'su': 1, 'a': 287}]), isEmpty);
-      expect(MealCue.listFromJson([{'s': 2, 'e': 2, 'su': 1, 'a': 1}]), isEmpty);
+      expect(
+        MealCue.listFromJson([
+          {'s': 0, 'e': 1, 'su': 1},
+        ]),
+        isEmpty,
+      );
+      expect(
+        MealCue.listFromJson([
+          {'s': 'a', 'e': 1, 'su': 1, 'a': 1},
+        ]),
+        isEmpty,
+      );
+      expect(
+        MealCue.listFromJson([
+          {'s': 0, 'e': 1, 'su': 115, 'a': 1},
+        ]),
+        isEmpty,
+      );
+      expect(
+        MealCue.listFromJson([
+          {'s': 0, 'e': 1, 'su': 1, 'a': 287},
+        ]),
+        isEmpty,
+      );
+      expect(
+        MealCue.listFromJson([
+          {'s': 2, 'e': 2, 'su': 1, 'a': 1},
+        ]),
+        isEmpty,
+      );
       // bir bozuk öğe tüm listeyi düşürür
       expect(
         MealCue.listFromJson([

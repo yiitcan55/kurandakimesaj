@@ -8,6 +8,7 @@ import 'app_icons.dart';
 
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import '../../domain/turkish_text.dart';
 
 /// Geri butonlu üst başlık + opsiyonel sağ aksiyon.
 class AppHeader extends StatelessWidget {
@@ -58,10 +59,7 @@ class AppHeader extends StatelessWidget {
                 onBack ??
                 () => context.canPop() ? context.pop() : context.go('/home'),
             tooltip: 'Geri',
-            icon: Icon(
-              PhosphorIconsRegular.caretLeft,
-              size: 22,
-            ),
+            icon: Icon(PhosphorIconsRegular.caretLeft, size: 22),
             color: iconColor ?? AppColors.goldInk,
           ),
           const SizedBox(width: 4),
@@ -212,8 +210,6 @@ class Illustration extends StatelessWidget {
     : this._('assets/illustrations/mosque_header.svg', width: width);
   const Illustration.mosqueFooter({double? width})
     : this._('assets/illustrations/mosque_footer.svg', width: width);
-  const Illustration.quranOpen({double? width})
-    : this._('assets/illustrations/quran_open.svg', width: width);
   const Illustration.emptyVideo({double? width})
     : this._('assets/illustrations/empty_video.svg', width: width);
 
@@ -224,6 +220,46 @@ class Illustration extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
     child: ExcludeSemantics(child: SvgPicture.asset(asset, width: width)),
   );
+}
+
+/// Tesbih ikonu (halka halinde 12 tane) — Phosphor'da karşılığı yok.
+class TasbihIcon extends StatelessWidget {
+  const TasbihIcon({super.key, this.size = 24, this.color});
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _TasbihPainter(color ?? IconTheme.of(context).color!),
+  );
+}
+
+class _TasbihPainter extends CustomPainter {
+  _TasbihPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width * 0.36;
+    final bead = size.width * 0.085;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.06;
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6;
+      canvas.drawCircle(
+        c + Offset(math.cos(a) * r, math.sin(a) * r),
+        bead,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TasbihPainter old) => old.color != color;
 }
 
 /// Beyaz kart + soluk yeşil kenarlık + çok hafif yeşil gölge.
@@ -711,7 +747,7 @@ class SectionLabel extends StatelessWidget {
                     // eyebrow çizgiyle birlikte satırı taşırıyordu.
                     Flexible(
                       child: Text(
-                        eyebrow!.toUpperCase(),
+                        trUpper(eyebrow!),
                         style: AppTypography.eyebrow(),
                       ),
                     ),
@@ -771,7 +807,11 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 44, color: iconColor ?? AppColors.goldInk.withValues(alpha: 0.35)),
+          Icon(
+            icon,
+            size: 44,
+            color: iconColor ?? AppColors.goldInk.withValues(alpha: 0.35),
+          ),
           const SizedBox(height: 16),
           Text(
             message,

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kilit ekranı sürümü: kart yok, kısa meal + künye. Arapça metin yok
+     (Amiri Quran widget'a gömülemiyor — domain kuralı 2). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/tv_ayah_meal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingMultiplier="1.15"
+        android:maxLines="3"
+        android:shadowColor="#99000000"
+        android:shadowRadius="8"
+        android:text=""
+        android:textColor="#F3E9D2"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/tv_ayah_ref"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:maxLines="1"
+        android:shadowColor="#99000000"
+        android:shadowRadius="6"
+        android:text=""
+        android:textColor="#D9B26A"
+        android:textSize="12sp" />
+</LinearLayout>

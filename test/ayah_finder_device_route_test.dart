@@ -32,7 +32,10 @@ class _FakeSpeech implements VideoSpeechService {
   }
 
   @override
-  Future<List<SpeechSegment>> transcribe(String path, {String locale = 'ar-SA'}) async {
+  Future<List<SpeechSegment>> transcribe(
+    String path, {
+    String locale = 'ar-SA',
+  }) async {
     calls.add('transcribe');
     if (error != null) throw error!;
     return const [
@@ -60,11 +63,13 @@ void main() {
   });
 
   IAyahFinderRepository repoWith(_FakeSpeech speech) {
-    final container = ProviderContainer(overrides: [
-      supabaseClientProvider.overrideWithValue(null),
-      videoSpeechServiceProvider.overrideWithValue(speech),
-      quranMatcherProvider.overrideWith((ref) async => matcher),
-      surahsProvider.overrideWith((ref) async => const [
+    final container = ProviderContainer(
+      overrides: [
+        supabaseClientProvider.overrideWithValue(null),
+        videoSpeechServiceProvider.overrideWithValue(speech),
+        quranMatcherProvider.overrideWith((ref) async => matcher),
+        surahsProvider.overrideWith(
+          (ref) async => const [
             Surah(
               number: 1,
               nameTr: 'Fâtiha',
@@ -74,8 +79,10 @@ void main() {
               revelation: 'Mekki',
               juzStart: 1,
             ),
-          ]),
-    ]);
+          ],
+        ),
+      ],
+    );
     addTearDown(container.dispose);
     return container.read(ayahFinderRepositoryProvider);
   }
@@ -96,29 +103,42 @@ void main() {
     expect(speech.calls, ['permission']);
   });
 
-  test('yerel hata kodu aynen, bilinmeyen kod speech_unavailable olur', () async {
-    final net = await repoWith(_FakeSpeech(error: PlatformException(code: 'speech_network')))
-        .findFromVideo(video.path);
-    expect(net.status, AyahFinderStatus.error);
-    expect(net.errorCode, 'speech_network');
+  test(
+    'yerel hata kodu aynen, bilinmeyen kod speech_unavailable olur',
+    () async {
+      final net = await repoWith(
+        _FakeSpeech(error: PlatformException(code: 'speech_network')),
+      ).findFromVideo(video.path);
+      expect(net.status, AyahFinderStatus.error);
+      expect(net.errorCode, 'speech_network');
 
-    final odd = await repoWith(_FakeSpeech(error: PlatformException(code: 'tuhaf')))
-        .findFromVideo(video.path);
-    expect(odd.errorCode, 'speech_unavailable');
-  });
+      final odd = await repoWith(
+        _FakeSpeech(error: PlatformException(code: 'tuhaf')),
+      ).findFromVideo(video.path);
+      expect(odd.errorCode, 'speech_unavailable');
+    },
+  );
 
-  test('cihaz yolunda da dosya kontrolü: olmayan video -> video_missing', () async {
-    final speech = _FakeSpeech();
-    final r = await repoWith(speech).findFromVideo('${video.parent.path}/yok.mp4');
-    expect(r.errorCode, 'video_missing');
-    expect(speech.calls, isEmpty);
-  });
+  test(
+    'cihaz yolunda da dosya kontrolü: olmayan video -> video_missing',
+    () async {
+      final speech = _FakeSpeech();
+      final r = await repoWith(
+        speech,
+      ).findFromVideo('${video.parent.path}/yok.mp4');
+      expect(r.errorCode, 'video_missing');
+      expect(speech.calls, isEmpty);
+    },
+  );
 
-  test('cihaz desteklemiyorsa device_unsupported; sunucuya/yüklemeye gidilmez, oturum şartı yok', () async {
-    final speech = _FakeSpeech(supported: false);
-    final r = await repoWith(speech).findFromVideo(video.path);
-    expect(r.status, AyahFinderStatus.error);
-    expect(r.errorCode, 'device_unsupported');
-    expect(speech.calls, isEmpty);
-  });
+  test(
+    'cihaz desteklemiyorsa device_unsupported; sunucuya/yüklemeye gidilmez, oturum şartı yok',
+    () async {
+      final speech = _FakeSpeech(supported: false);
+      final r = await repoWith(speech).findFromVideo(video.path);
+      expect(r.status, AyahFinderStatus.error);
+      expect(r.errorCode, 'device_unsupported');
+      expect(speech.calls, isEmpty);
+    },
+  );
 }

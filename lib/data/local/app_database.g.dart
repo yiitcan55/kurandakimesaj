@@ -5364,6 +5364,564 @@ class FavoriteSurahsCompanion extends UpdateCompanion<FavoriteSurah> {
   }
 }
 
+class $SavedReelsTable extends SavedReels
+    with TableInfo<$SavedReelsTable, SavedReel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedReelsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _postIdMeta = const VerificationMeta('postId');
+  @override
+  late final GeneratedColumn<String> postId = GeneratedColumn<String>(
+    'post_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _savedIsoMeta = const VerificationMeta(
+    'savedIso',
+  );
+  @override
+  late final GeneratedColumn<String> savedIso = GeneratedColumn<String>(
+    'saved_iso',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [postId, savedIso];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_reels';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedReel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('post_id')) {
+      context.handle(
+        _postIdMeta,
+        postId.isAcceptableOrUnknown(data['post_id']!, _postIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_postIdMeta);
+    }
+    if (data.containsKey('saved_iso')) {
+      context.handle(
+        _savedIsoMeta,
+        savedIso.isAcceptableOrUnknown(data['saved_iso']!, _savedIsoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedIsoMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {postId};
+  @override
+  SavedReel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedReel(
+      postId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}post_id'],
+      )!,
+      savedIso: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}saved_iso'],
+      )!,
+    );
+  }
+
+  @override
+  $SavedReelsTable createAlias(String alias) {
+    return $SavedReelsTable(attachedDatabase, alias);
+  }
+}
+
+class SavedReel extends DataClass implements Insertable<SavedReel> {
+  final String postId;
+  final String savedIso;
+  const SavedReel({required this.postId, required this.savedIso});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['post_id'] = Variable<String>(postId);
+    map['saved_iso'] = Variable<String>(savedIso);
+    return map;
+  }
+
+  SavedReelsCompanion toCompanion(bool nullToAbsent) {
+    return SavedReelsCompanion(
+      postId: Value(postId),
+      savedIso: Value(savedIso),
+    );
+  }
+
+  factory SavedReel.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedReel(
+      postId: serializer.fromJson<String>(json['postId']),
+      savedIso: serializer.fromJson<String>(json['savedIso']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'postId': serializer.toJson<String>(postId),
+      'savedIso': serializer.toJson<String>(savedIso),
+    };
+  }
+
+  SavedReel copyWith({String? postId, String? savedIso}) => SavedReel(
+    postId: postId ?? this.postId,
+    savedIso: savedIso ?? this.savedIso,
+  );
+  SavedReel copyWithCompanion(SavedReelsCompanion data) {
+    return SavedReel(
+      postId: data.postId.present ? data.postId.value : this.postId,
+      savedIso: data.savedIso.present ? data.savedIso.value : this.savedIso,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedReel(')
+          ..write('postId: $postId, ')
+          ..write('savedIso: $savedIso')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(postId, savedIso);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedReel &&
+          other.postId == this.postId &&
+          other.savedIso == this.savedIso);
+}
+
+class SavedReelsCompanion extends UpdateCompanion<SavedReel> {
+  final Value<String> postId;
+  final Value<String> savedIso;
+  final Value<int> rowid;
+  const SavedReelsCompanion({
+    this.postId = const Value.absent(),
+    this.savedIso = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedReelsCompanion.insert({
+    required String postId,
+    required String savedIso,
+    this.rowid = const Value.absent(),
+  }) : postId = Value(postId),
+       savedIso = Value(savedIso);
+  static Insertable<SavedReel> custom({
+    Expression<String>? postId,
+    Expression<String>? savedIso,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (postId != null) 'post_id': postId,
+      if (savedIso != null) 'saved_iso': savedIso,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedReelsCompanion copyWith({
+    Value<String>? postId,
+    Value<String>? savedIso,
+    Value<int>? rowid,
+  }) {
+    return SavedReelsCompanion(
+      postId: postId ?? this.postId,
+      savedIso: savedIso ?? this.savedIso,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (postId.present) {
+      map['post_id'] = Variable<String>(postId.value);
+    }
+    if (savedIso.present) {
+      map['saved_iso'] = Variable<String>(savedIso.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedReelsCompanion(')
+          ..write('postId: $postId, ')
+          ..write('savedIso: $savedIso, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CustomDhikrsTable extends CustomDhikrs
+    with TableInfo<$CustomDhikrsTable, CustomDhikr> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomDhikrsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _arabicMeta = const VerificationMeta('arabic');
+  @override
+  late final GeneratedColumn<String> arabic = GeneratedColumn<String>(
+    'arabic',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<int> target = GeneratedColumn<int>(
+    'target',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdIsoMeta = const VerificationMeta(
+    'createdIso',
+  );
+  @override
+  late final GeneratedColumn<String> createdIso = GeneratedColumn<String>(
+    'created_iso',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, label, arabic, target, createdIso];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_dhikrs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomDhikr> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('arabic')) {
+      context.handle(
+        _arabicMeta,
+        arabic.isAcceptableOrUnknown(data['arabic']!, _arabicMeta),
+      );
+    }
+    if (data.containsKey('target')) {
+      context.handle(
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetMeta);
+    }
+    if (data.containsKey('created_iso')) {
+      context.handle(
+        _createdIsoMeta,
+        createdIso.isAcceptableOrUnknown(data['created_iso']!, _createdIsoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdIsoMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomDhikr map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomDhikr(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      arabic: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}arabic'],
+      ),
+      target: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target'],
+      )!,
+      createdIso: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_iso'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomDhikrsTable createAlias(String alias) {
+    return $CustomDhikrsTable(attachedDatabase, alias);
+  }
+}
+
+class CustomDhikr extends DataClass implements Insertable<CustomDhikr> {
+  final int id;
+  final String label;
+  final String? arabic;
+  final int target;
+  final String createdIso;
+  const CustomDhikr({
+    required this.id,
+    required this.label,
+    this.arabic,
+    required this.target,
+    required this.createdIso,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['label'] = Variable<String>(label);
+    if (!nullToAbsent || arabic != null) {
+      map['arabic'] = Variable<String>(arabic);
+    }
+    map['target'] = Variable<int>(target);
+    map['created_iso'] = Variable<String>(createdIso);
+    return map;
+  }
+
+  CustomDhikrsCompanion toCompanion(bool nullToAbsent) {
+    return CustomDhikrsCompanion(
+      id: Value(id),
+      label: Value(label),
+      arabic: arabic == null && nullToAbsent
+          ? const Value.absent()
+          : Value(arabic),
+      target: Value(target),
+      createdIso: Value(createdIso),
+    );
+  }
+
+  factory CustomDhikr.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomDhikr(
+      id: serializer.fromJson<int>(json['id']),
+      label: serializer.fromJson<String>(json['label']),
+      arabic: serializer.fromJson<String?>(json['arabic']),
+      target: serializer.fromJson<int>(json['target']),
+      createdIso: serializer.fromJson<String>(json['createdIso']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'label': serializer.toJson<String>(label),
+      'arabic': serializer.toJson<String?>(arabic),
+      'target': serializer.toJson<int>(target),
+      'createdIso': serializer.toJson<String>(createdIso),
+    };
+  }
+
+  CustomDhikr copyWith({
+    int? id,
+    String? label,
+    Value<String?> arabic = const Value.absent(),
+    int? target,
+    String? createdIso,
+  }) => CustomDhikr(
+    id: id ?? this.id,
+    label: label ?? this.label,
+    arabic: arabic.present ? arabic.value : this.arabic,
+    target: target ?? this.target,
+    createdIso: createdIso ?? this.createdIso,
+  );
+  CustomDhikr copyWithCompanion(CustomDhikrsCompanion data) {
+    return CustomDhikr(
+      id: data.id.present ? data.id.value : this.id,
+      label: data.label.present ? data.label.value : this.label,
+      arabic: data.arabic.present ? data.arabic.value : this.arabic,
+      target: data.target.present ? data.target.value : this.target,
+      createdIso: data.createdIso.present
+          ? data.createdIso.value
+          : this.createdIso,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomDhikr(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('arabic: $arabic, ')
+          ..write('target: $target, ')
+          ..write('createdIso: $createdIso')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, label, arabic, target, createdIso);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomDhikr &&
+          other.id == this.id &&
+          other.label == this.label &&
+          other.arabic == this.arabic &&
+          other.target == this.target &&
+          other.createdIso == this.createdIso);
+}
+
+class CustomDhikrsCompanion extends UpdateCompanion<CustomDhikr> {
+  final Value<int> id;
+  final Value<String> label;
+  final Value<String?> arabic;
+  final Value<int> target;
+  final Value<String> createdIso;
+  const CustomDhikrsCompanion({
+    this.id = const Value.absent(),
+    this.label = const Value.absent(),
+    this.arabic = const Value.absent(),
+    this.target = const Value.absent(),
+    this.createdIso = const Value.absent(),
+  });
+  CustomDhikrsCompanion.insert({
+    this.id = const Value.absent(),
+    required String label,
+    this.arabic = const Value.absent(),
+    required int target,
+    required String createdIso,
+  }) : label = Value(label),
+       target = Value(target),
+       createdIso = Value(createdIso);
+  static Insertable<CustomDhikr> custom({
+    Expression<int>? id,
+    Expression<String>? label,
+    Expression<String>? arabic,
+    Expression<int>? target,
+    Expression<String>? createdIso,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (label != null) 'label': label,
+      if (arabic != null) 'arabic': arabic,
+      if (target != null) 'target': target,
+      if (createdIso != null) 'created_iso': createdIso,
+    });
+  }
+
+  CustomDhikrsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? label,
+    Value<String?>? arabic,
+    Value<int>? target,
+    Value<String>? createdIso,
+  }) {
+    return CustomDhikrsCompanion(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      arabic: arabic ?? this.arabic,
+      target: target ?? this.target,
+      createdIso: createdIso ?? this.createdIso,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (arabic.present) {
+      map['arabic'] = Variable<String>(arabic.value);
+    }
+    if (target.present) {
+      map['target'] = Variable<int>(target.value);
+    }
+    if (createdIso.present) {
+      map['created_iso'] = Variable<String>(createdIso.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomDhikrsCompanion(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('arabic: $arabic, ')
+          ..write('target: $target, ')
+          ..write('createdIso: $createdIso')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5382,6 +5940,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $JuzProgressTable juzProgress = $JuzProgressTable(this);
   late final $ReadingEventsTable readingEvents = $ReadingEventsTable(this);
   late final $FavoriteSurahsTable favoriteSurahs = $FavoriteSurahsTable(this);
+  late final $SavedReelsTable savedReels = $SavedReelsTable(this);
+  late final $CustomDhikrsTable customDhikrs = $CustomDhikrsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5402,6 +5962,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     juzProgress,
     readingEvents,
     favoriteSurahs,
+    savedReels,
+    customDhikrs,
   ];
 }
 
@@ -8358,6 +8920,342 @@ typedef $$FavoriteSurahsTableProcessedTableManager =
       FavoriteSurah,
       PrefetchHooks Function()
     >;
+typedef $$SavedReelsTableCreateCompanionBuilder =
+    SavedReelsCompanion Function({
+      required String postId,
+      required String savedIso,
+      Value<int> rowid,
+    });
+typedef $$SavedReelsTableUpdateCompanionBuilder =
+    SavedReelsCompanion Function({
+      Value<String> postId,
+      Value<String> savedIso,
+      Value<int> rowid,
+    });
+
+class $$SavedReelsTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedReelsTable> {
+  $$SavedReelsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get postId => $composableBuilder(
+    column: $table.postId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get savedIso => $composableBuilder(
+    column: $table.savedIso,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavedReelsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedReelsTable> {
+  $$SavedReelsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get postId => $composableBuilder(
+    column: $table.postId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get savedIso => $composableBuilder(
+    column: $table.savedIso,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavedReelsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedReelsTable> {
+  $$SavedReelsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get postId =>
+      $composableBuilder(column: $table.postId, builder: (column) => column);
+
+  GeneratedColumn<String> get savedIso =>
+      $composableBuilder(column: $table.savedIso, builder: (column) => column);
+}
+
+class $$SavedReelsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavedReelsTable,
+          SavedReel,
+          $$SavedReelsTableFilterComposer,
+          $$SavedReelsTableOrderingComposer,
+          $$SavedReelsTableAnnotationComposer,
+          $$SavedReelsTableCreateCompanionBuilder,
+          $$SavedReelsTableUpdateCompanionBuilder,
+          (
+            SavedReel,
+            BaseReferences<_$AppDatabase, $SavedReelsTable, SavedReel>,
+          ),
+          SavedReel,
+          PrefetchHooks Function()
+        > {
+  $$SavedReelsTableTableManager(_$AppDatabase db, $SavedReelsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedReelsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedReelsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedReelsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> postId = const Value.absent(),
+                Value<String> savedIso = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedReelsCompanion(
+                postId: postId,
+                savedIso: savedIso,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String postId,
+                required String savedIso,
+                Value<int> rowid = const Value.absent(),
+              }) => SavedReelsCompanion.insert(
+                postId: postId,
+                savedIso: savedIso,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavedReelsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavedReelsTable,
+      SavedReel,
+      $$SavedReelsTableFilterComposer,
+      $$SavedReelsTableOrderingComposer,
+      $$SavedReelsTableAnnotationComposer,
+      $$SavedReelsTableCreateCompanionBuilder,
+      $$SavedReelsTableUpdateCompanionBuilder,
+      (SavedReel, BaseReferences<_$AppDatabase, $SavedReelsTable, SavedReel>),
+      SavedReel,
+      PrefetchHooks Function()
+    >;
+typedef $$CustomDhikrsTableCreateCompanionBuilder =
+    CustomDhikrsCompanion Function({
+      Value<int> id,
+      required String label,
+      Value<String?> arabic,
+      required int target,
+      required String createdIso,
+    });
+typedef $$CustomDhikrsTableUpdateCompanionBuilder =
+    CustomDhikrsCompanion Function({
+      Value<int> id,
+      Value<String> label,
+      Value<String?> arabic,
+      Value<int> target,
+      Value<String> createdIso,
+    });
+
+class $$CustomDhikrsTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomDhikrsTable> {
+  $$CustomDhikrsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get arabic => $composableBuilder(
+    column: $table.arabic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdIso => $composableBuilder(
+    column: $table.createdIso,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomDhikrsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomDhikrsTable> {
+  $$CustomDhikrsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get arabic => $composableBuilder(
+    column: $table.arabic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdIso => $composableBuilder(
+    column: $table.createdIso,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomDhikrsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomDhikrsTable> {
+  $$CustomDhikrsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get arabic =>
+      $composableBuilder(column: $table.arabic, builder: (column) => column);
+
+  GeneratedColumn<int> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<String> get createdIso => $composableBuilder(
+    column: $table.createdIso,
+    builder: (column) => column,
+  );
+}
+
+class $$CustomDhikrsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomDhikrsTable,
+          CustomDhikr,
+          $$CustomDhikrsTableFilterComposer,
+          $$CustomDhikrsTableOrderingComposer,
+          $$CustomDhikrsTableAnnotationComposer,
+          $$CustomDhikrsTableCreateCompanionBuilder,
+          $$CustomDhikrsTableUpdateCompanionBuilder,
+          (
+            CustomDhikr,
+            BaseReferences<_$AppDatabase, $CustomDhikrsTable, CustomDhikr>,
+          ),
+          CustomDhikr,
+          PrefetchHooks Function()
+        > {
+  $$CustomDhikrsTableTableManager(_$AppDatabase db, $CustomDhikrsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomDhikrsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomDhikrsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomDhikrsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String?> arabic = const Value.absent(),
+                Value<int> target = const Value.absent(),
+                Value<String> createdIso = const Value.absent(),
+              }) => CustomDhikrsCompanion(
+                id: id,
+                label: label,
+                arabic: arabic,
+                target: target,
+                createdIso: createdIso,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String label,
+                Value<String?> arabic = const Value.absent(),
+                required int target,
+                required String createdIso,
+              }) => CustomDhikrsCompanion.insert(
+                id: id,
+                label: label,
+                arabic: arabic,
+                target: target,
+                createdIso: createdIso,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomDhikrsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomDhikrsTable,
+      CustomDhikr,
+      $$CustomDhikrsTableFilterComposer,
+      $$CustomDhikrsTableOrderingComposer,
+      $$CustomDhikrsTableAnnotationComposer,
+      $$CustomDhikrsTableCreateCompanionBuilder,
+      $$CustomDhikrsTableUpdateCompanionBuilder,
+      (
+        CustomDhikr,
+        BaseReferences<_$AppDatabase, $CustomDhikrsTable, CustomDhikr>,
+      ),
+      CustomDhikr,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8391,4 +9289,8 @@ class $AppDatabaseManager {
       $$ReadingEventsTableTableManager(_db, _db.readingEvents);
   $$FavoriteSurahsTableTableManager get favoriteSurahs =>
       $$FavoriteSurahsTableTableManager(_db, _db.favoriteSurahs);
+  $$SavedReelsTableTableManager get savedReels =>
+      $$SavedReelsTableTableManager(_db, _db.savedReels);
+  $$CustomDhikrsTableTableManager get customDhikrs =>
+      $$CustomDhikrsTableTableManager(_db, _db.customDhikrs);
 }

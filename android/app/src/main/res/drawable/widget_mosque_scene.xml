@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ezan widget'ının sağ alt sahnesi: hilal + cami silueti + zümrüt dalga.
+     Vektör: her yoğunlukta keskin, APK'ya bitmap eklemez. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="120dp"
+    android:viewportWidth="200"
+    android:viewportHeight="120">
+
+    <!-- Hilal ışığı -->
+    <path
+        android:fillAlpha="0.07"
+        android:fillColor="#F2E3B3"
+        android:pathData="M140,28m-15,0a15,15 0,1 1,30 0a15,15 0,1 1,-30 0" />
+    <!-- Hilal -->
+    <path
+        android:fillColor="#F2E3B3"
+        android:pathData="M140,18 A10,10 0 1,0 150,33 A8,8 0 1,1 140,18 Z" />
+
+    <!-- Minare -->
+    <path
+        android:fillColor="#123326"
+        android:pathData="M170,26 L173,12 L176,26 Z M168,26 h10 v4 h-10 Z M169,30 h8 v24 h-8 Z M166,54 h14 v3 h-14 Z M168,57 h10 v51 h-10 Z" />
+
+    <!-- Ana kubbe + alem -->
+    <path
+        android:fillColor="#143A2B"
+        android:pathData="M118,52 h2 v8 h-2 Z M96,84 C96,70 106,60 119,60 C132,60 142,70 142,84 Z" />
+    <!-- Gövde -->
+    <path
+        android:fillColor="#112F23"
+        android:pathData="M90,84 h58 v24 h-58 Z" />
+    <!-- Kemerli pencereler -->
+    <path
+        android:fillAlpha="0.18"
+        android:fillColor="#D9B26A"
+        android:pathData="M101,100 v-5 a2,2 0 0,1 4,0 v5 Z M117,100 v-5 a2,2 0 0,1 4,0 v5 Z M133,100 v-5 a2,2 0 0,1 4,0 v5 Z" />
+    <!-- Yan kubbeler -->
+    <path
+        android:fillColor="#143A2B"
+        android:pathData="M74,94 C74,87 79,82 85,82 C91,82 96,87 96,94 Z M72,94 h26 v14 h-26 Z M146,92 C146,86 150,82 155,82 C160,82 164,86 164,92 Z M144,92 h22 v16 h-22 Z" />
+
+    <!-- Zümrüt dalga -->
+    <path android:pathData="M50,120 C90,117 125,108 155,98 C175,91 189,84 200,78 L200,120 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#2F7D4F"
+                android:endX="200"
+                android:endY="80"
+                android:startColor="#0D2A1F"
+                android:startX="50"
+                android:startY="120"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M56,119 C95,115 128,106 157,95 C177,88 190,81 200,74"
+        android:strokeAlpha="0.7"
+        android:strokeColor="#5FB27F"
+        android:strokeWidth="1.2" />
+</vector>

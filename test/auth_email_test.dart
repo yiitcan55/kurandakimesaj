@@ -31,12 +31,18 @@ Future<void> _pumpAuthScreen(WidgetTester tester) async {
 void main() {
   group('authErrorMessage — AuthException kod -> Türkçe mesaj eşlemesi', () {
     test('invalid_credentials -> "E-posta veya parola hatalı."', () {
-      const e = AuthException('Invalid login credentials', code: 'invalid_credentials');
+      const e = AuthException(
+        'Invalid login credentials',
+        code: 'invalid_credentials',
+      );
       expect(authErrorMessage(e), 'E-posta veya parola hatalı.');
     });
 
     test('email_not_confirmed -> doğrulama iste mesajı', () {
-      const e = AuthException('Email not confirmed', code: 'email_not_confirmed');
+      const e = AuthException(
+        'Email not confirmed',
+        code: 'email_not_confirmed',
+      );
       expect(
         authErrorMessage(e),
         'E-postanı doğrula. Doğrulama bağlantısı gelen kutunda.',
@@ -84,23 +90,24 @@ void main() {
   });
 
   group('AuthScreen form doğrulaması — Türkçe hatalar', () {
-    testWidgets('boş e-posta ve boş parola ile gönderilince Türkçe hatalar gösterilir', (
-      tester,
-    ) async {
-      await _pumpAuthScreen(tester);
+    testWidgets(
+      'boş e-posta ve boş parola ile gönderilince Türkçe hatalar gösterilir',
+      (tester) async {
+        await _pumpAuthScreen(tester);
 
-      // EULA kapısı (Faz 2): onay verilmeden gönder butonu disabled'dır, bu
-      // yüzden form validasyonunun tetiklenmesi için önce koşulları onaylamak
-      // gerekir — aksi halde tap no-op olur ve hiç hata gösterilmez.
-      await tester.tap(find.byKey(const Key('auth_terms_checkbox')));
-      await tester.pump();
+        // EULA kapısı (Faz 2): onay verilmeden gönder butonu disabled'dır, bu
+        // yüzden form validasyonunun tetiklenmesi için önce koşulları onaylamak
+        // gerekir — aksi halde tap no-op olur ve hiç hata gösterilmez.
+        await tester.tap(find.byKey(const Key('auth_terms_checkbox')));
+        await tester.pump();
 
-      await tester.tap(find.byKey(const Key('auth_submit_button')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('auth_submit_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('E-posta adresini gir.'), findsOneWidget);
-      expect(find.text('Parolanı gir.'), findsOneWidget);
-    });
+        expect(find.text('E-posta adresini gir.'), findsOneWidget);
+        expect(find.text('Parolanı gir.'), findsOneWidget);
+      },
+    );
 
     testWidgets('geçersiz e-posta biçimi Türkçe hata gösterir', (tester) async {
       await _pumpAuthScreen(tester);
@@ -120,14 +127,19 @@ void main() {
       expect(find.text('Parolanı gir.'), findsNothing);
     });
 
-    testWidgets('6 karakterden kısa parola Türkçe hata gösterir', (tester) async {
+    testWidgets('6 karakterden kısa parola Türkçe hata gösterir', (
+      tester,
+    ) async {
       await _pumpAuthScreen(tester);
 
       await tester.enterText(
         find.byKey(const Key('auth_email_field')),
         'test@example.com',
       );
-      await tester.enterText(find.byKey(const Key('auth_password_field')), '123');
+      await tester.enterText(
+        find.byKey(const Key('auth_password_field')),
+        '123',
+      );
       await tester.tap(find.byKey(const Key('auth_submit_button')));
       await tester.pumpAndSettle();
 

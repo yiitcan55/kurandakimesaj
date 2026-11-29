@@ -30,7 +30,12 @@ import 'support/recording_social_repository.dart';
 
 class _FakeAudio extends Fake implements AudioService {
   @override
-  Future<void> playUrl(String url, {required String title}) async {}
+  Future<void> playUrl(
+    String url, {
+    required String title,
+    Duration? start,
+    Duration? end,
+  }) async {}
   @override
   Future<void> pause() async {}
   @override
@@ -63,6 +68,9 @@ class _FakeVideoPlatform extends VideoPlayerPlatform {
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
   Future<void> setVolume(int playerId, double volume) async {}
+  // Reels videosu katman sesleriyle karışır (mixWithOthers).
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
   @override
   Future<void> play(int playerId) async {}
   @override
@@ -159,22 +167,6 @@ Future<void> _teardown(WidgetTester tester) async {
 void main() {
   setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('[2+6] ses tuşu durum çubuğunun (üst güvenli alan) altında durur', (
-    tester,
-  ) async {
-    await _pumpFeed(tester, overrides: _cloudOverrides(), topInset: 59);
-
-    final icon = find.byIcon(PhosphorIconsRegular.speakerHigh);
-    expect(icon, findsOneWidget, reason: 'ses tuşu çizilmedi');
-    final button = find.ancestor(of: icon, matching: find.byType(InkWell));
-    expect(
-      tester.getTopLeft(button.first).dy,
-      greaterThanOrEqualTo(59),
-      reason: 'ses tuşu durum çubuğu/pil bölgesine taşıyor',
-    );
-    await _teardown(tester);
-  });
-
   testWidgets('[2] Supabase yokken (bulut ikonu görünür) Reels ekranı kaplar', (
     tester,
   ) async {
@@ -217,12 +209,27 @@ void main() {
       overrides: _cloudOverrides(thumbnailUrl: 'https://example.com/still.png'),
     );
 
-    final image = find.descendant(
+    // Arkada aynı görselin bulanık (cover) kopyası, önde görselin kendisi
+    // (contain) — ön katman kırpılmaz.
+    final images = find.descendant(
       of: find.byType(FeedScreen),
       matching: find.byType(Image),
     );
-    expect(image, findsOneWidget, reason: 'durağan arka plan görseli çizilmedi');
-    expect(tester.widget<Image>(image).fit, BoxFit.contain);
+    expect(
+      images,
+      findsNWidgets(2),
+      reason: 'bulanık dolgu + görsel bekleniyor',
+    );
+    final front = find.descendant(
+      of: find.byType(AspectRatio),
+      matching: find.byType(Image),
+    );
+    expect(tester.widget<Image>(front).fit, BoxFit.contain);
+    final blurred = find.descendant(
+      of: find.byType(ImageFiltered),
+      matching: find.byType(Image),
+    );
+    expect(tester.widget<Image>(blurred).fit, BoxFit.cover);
     await _teardown(tester);
   });
 
@@ -306,37 +313,87 @@ void main() {
     expect(box.width, lessThanOrEqualTo(390 - 18 - 84 + 0.01));
   });
 
-  testWidgets('[ikon] duraklatma ikonu üst güvenli alanda bile ekranın tam ortasında', (
-    tester,
-  ) async {
-    final previous = VideoPlayerPlatform.instance;
-    VideoPlayerPlatform.instance = _FakeVideoPlatform();
-    addTearDown(() => VideoPlayerPlatform.instance = previous);
-    await _pumpFeed(
-      tester,
-      overrides: _cloudOverrides(videoUrl: 'https://example.com/v.mp4'),
-      topInset: 59,
-    );
+  testWidgets(
+    '[ikon] duraklatma ikonu üst güvenli alanda bile ekranın tam ortasında',
+    (tester) async {
+      final previous = VideoPlayerPlatform.instance;
+      VideoPlayerPlatform.instance = _FakeVideoPlatform();
+      addTearDown(() => VideoPlayerPlatform.instance = previous);
+      await _pumpFeed(
+        tester,
+        overrides: _cloudOverrides(videoUrl: 'https://example.com/v.mp4'),
+        topInset: 59,
+      );
 
-    // Video başlatma zinciri (initialize → setLooping → setVolume) bittikten sonra
-    // `_initialized` yansısın.
-    await tester.pump(const Duration(milliseconds: 100));
+      // Video başlatma zinciri (initialize → setLooping → setVolume) bittikten sonra
+      // `_initialized` yansısın.
+      await tester.pump(const Duration(milliseconds: 100));
 
-    // Dokunuş: video oynuyorken duraklatır. Üst GestureDetector.onDoubleTap
-    // tek dokunuşu 300 ms bekletir.
-    await tester.tapAt(const Offset(195, 300));
-    await tester.pump(const Duration(milliseconds: 400));
+      // Dokunuş: video oynuyorken duraklatır. Üst GestureDetector.onDoubleTap
+      // tek dokunuşu 300 ms bekletir.
+      await tester.tapAt(const Offset(195, 300));
+      await tester.pump(const Duration(milliseconds: 400));
 
-    final icon = find.byIcon(PhosphorIconsFill.play);
-    expect(icon, findsOneWidget, reason: 'duraklatma ikonu çizilmedi (test anlamsız)');
-    // Çift-dokun kalbi `_ReelPage` içinde SafeArea DIŞINDA, tam ortada çizilir;
-    // ikon da onunla aynı noktada olmalı (390×844 → 195, 422).
-    expect(
-      tester.getCenter(icon),
-      const Offset(195, 422),
-      reason: 'ikon SafeArea içinde kaldı: üst inset/2 kadar aşağı kaydı',
-    );
-    await _teardown(tester);
+      final icon = find.byIcon(PhosphorIconsFill.play);
+      expect(
+        icon,
+        findsOneWidget,
+        reason: 'duraklatma ikonu çizilmedi (test anlamsız)',
+      );
+      // Ses tuşu + play grubu, çift-dokun kalbi gibi SafeArea DIŞINDA ekranın
+      // tam ortasında (390×844 → 195, 422). SafeArea içinde kalsaydı grup
+      // inset/2 (≈30) aşağı kayardı.
+      final group = find
+          .ancestor(of: icon, matching: find.byType(Column))
+          .first;
+      expect(tester.getCenter(group).dx, 195);
+      expect(
+        tester.getCenter(group).dy,
+        closeTo(422, 0.5),
+        reason: 'grup SafeArea içinde kaldı: üst inset/2 kadar aşağı kaydı',
+      );
+      await _teardown(tester);
+    },
+  );
+
+  testWidgets(
+    '[ses] oynarken ses tuşu yok; duraklatınca play üstünde, açıp kapatır',
+    (tester) async {
+      final previous = VideoPlayerPlatform.instance;
+      VideoPlayerPlatform.instance = _FakeVideoPlatform();
+      addTearDown(() => VideoPlayerPlatform.instance = previous);
+      await _pumpFeed(
+        tester,
+        overrides: _cloudOverrides(videoUrl: 'https://example.com/v.mp4'),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final on = find.byIcon(PhosphorIconsRegular.speakerHigh);
+      final off = find.byIcon(PhosphorIconsRegular.speakerSlash);
+      expect(on, findsNothing, reason: 'video oynarken ses tuşu görünmemeli');
+      expect(off, findsNothing);
+
+      await tester.tapAt(const Offset(195, 300)); // duraklat
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(on, findsOneWidget, reason: 'duraklatınca ses tuşu çıkmalı');
+      expect(
+        tester.getBottomLeft(on).dy,
+        lessThan(tester.getTopLeft(find.byIcon(PhosphorIconsFill.play)).dy),
+        reason: 'ses tuşu play ikonunun üstünde olmalı',
+      );
+
+      await tester.tap(on); // sesi kapat — video duraklatılmış kalmalı
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(off, findsOneWidget);
+      expect(find.byIcon(PhosphorIconsFill.play), findsOneWidget);
+      await _teardown(tester);
+    },
+  );
+
+  test('[ses] reels varsayılan olarak sesli başlar', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    expect(c.read(reelsMutedProvider), isFalse);
   });
 
   group('ReelSubtitle yerleşimi', () {
@@ -408,43 +465,49 @@ void main() {
       meal: 'Hamd.',
     );
 
-    testWidgets('aktif cue yokken (cue aralığı dışı) yükseklik 0, chip yerinde', (
-      tester,
-    ) async {
-      // 15. sn: tek cue 0-10 sn → görünür altyazı yok.
-      await pumpColumn(tester, positionSec: 15, ayah: shortAyah);
+    testWidgets(
+      'aktif cue yokken (cue aralığı dışı) yükseklik 0, chip yerinde',
+      (tester) async {
+        // 15. sn: tek cue 0-10 sn → görünür altyazı yok.
+        await pumpColumn(tester, positionSec: 15, ayah: shortAyah);
 
-      expect(find.text('1. ayet'), findsNothing, reason: 'cue aralığı dışında altyazı çizildi');
-      expect(
-        tester.getSize(find.byKey(subtitleKey)).height,
-        0,
-        reason: 'aktif cue yokken görünmez bir blok yer ayırıyor',
-      );
-      // Altyazısız sütunla aynı: 10 pt boşluk + 44 pt chip.
-      expect(tester.getSize(find.byKey(const Key('sutun'))).height, 54);
-      expect(
-        tester.getBottomLeft(find.byKey(markerKey)).dy,
-        844 - 28,
-        reason: 'künye chip\'i alttan 28 pt',
-      );
-      await _teardown(tester);
-    });
+        expect(
+          find.text('1. ayet'),
+          findsNothing,
+          reason: 'cue aralığı dışında altyazı çizildi',
+        );
+        expect(
+          tester.getSize(find.byKey(subtitleKey)).height,
+          0,
+          reason: 'aktif cue yokken görünmez bir blok yer ayırıyor',
+        );
+        // Altyazısız sütunla aynı: 10 pt boşluk + 44 pt chip.
+        expect(tester.getSize(find.byKey(const Key('sutun'))).height, 54);
+        expect(
+          tester.getBottomLeft(find.byKey(markerKey)).dy,
+          844 - 28,
+          reason: 'künye chip\'i alttan 28 pt',
+        );
+        await _teardown(tester);
+      },
+    );
 
-    testWidgets('kısa cue sol kenara hizalı (ortalanmaz) ve içerik kadar yer kaplar', (
-      tester,
-    ) async {
-      await pumpColumn(tester, positionSec: 1, ayah: shortAyah);
+    testWidgets(
+      'kısa cue sol kenara hizalı (ortalanmaz) ve içerik kadar yer kaplar',
+      (tester) async {
+        await pumpColumn(tester, positionSec: 1, ayah: shortAyah);
 
-      final overlay = find.byType(MealSubtitleOverlay);
-      expect(overlay, findsOneWidget, reason: 'altyazı çizilmedi');
-      expect(
-        tester.getTopLeft(overlay).dx,
-        18,
-        reason: 'altyazı sütunun sol kenarına değil ortaya hizalanıyor',
-      );
-      expect(tester.getSize(find.byKey(subtitleKey)).height, lessThan(100));
-      await _teardown(tester);
-    });
+        final overlay = find.byType(MealSubtitleOverlay);
+        expect(overlay, findsOneWidget, reason: 'altyazı çizilmedi');
+        expect(
+          tester.getTopLeft(overlay).dx,
+          18,
+          reason: 'altyazı sütunun sol kenarına değil ortaya hizalanıyor',
+        );
+        expect(tester.getSize(find.byKey(subtitleKey)).height, lessThan(100));
+        await _teardown(tester);
+      },
+    );
   });
 
   group('[4] sure adı anahtarı (künye → sure çözümü)', () {
@@ -458,20 +521,25 @@ void main() {
         r'const SURAH_NAMES = \[(.*?)\];',
         dotAll: true,
       ).firstMatch(src)!.group(1)!;
-      return [for (final m in RegExp(r'"([^"]+)"').allMatches(block)) m.group(1)!];
+      return [
+        for (final m in RegExp(r'"([^"]+)"').allMatches(block)) m.group(1)!,
+      ];
     }
 
-    test('sunucunun 114 adının her biri aynı sıradaki uygulama adına çözülür', () {
-      final server = serverNames();
-      expect(server, hasLength(114));
-      expect(kSurahSeed, hasLength(114));
-      final mismatches = [
-        for (var i = 0; i < 114; i++)
-          if (surahNameKey(server[i]) != surahNameKey(kSurahSeed[i].$2))
-            '${i + 1}: sunucu "${server[i]}" ≠ uygulama "${kSurahSeed[i].$2}"',
-      ];
-      expect(mismatches, isEmpty);
-    });
+    test(
+      'sunucunun 114 adının her biri aynı sıradaki uygulama adına çözülür',
+      () {
+        final server = serverNames();
+        expect(server, hasLength(114));
+        expect(kSurahSeed, hasLength(114));
+        final mismatches = [
+          for (var i = 0; i < 114; i++)
+            if (surahNameKey(server[i]) != surahNameKey(kSurahSeed[i].$2))
+              '${i + 1}: sunucu "${server[i]}" ≠ uygulama "${kSurahSeed[i].$2}"',
+        ];
+        expect(mismatches, isEmpty);
+      },
+    );
 
     test('114 uygulama anahtarı benzersizdir (yanlış sureye gidilmez)', () {
       expect({for (final s in kSurahSeed) surahNameKey(s.$2)}, hasLength(114));

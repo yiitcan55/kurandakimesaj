@@ -77,11 +77,12 @@ dependencies:
   # pinlenir — caret aralığı bir sonraki beta ile sessizce kırılabilir.
   just_audio_background: 0.0.1-beta.17
   uuid: ^4.6.0
-  pro_image_editor: ^13.3.0
   # Okuyarak Bul (cihazın ses tanıyıcısı, Arapça). `receive_sharing_intent`
   # dersi gereği TAM sürüme pinlenir: caret aralığı bir sonraki minor ile
   # compileSdk'yi yükseltip yerel Android derlemesini sessizce kırabilir.
   speech_to_text: 7.5.0
+  gal: ^3.0.1
+  google_mobile_ads: 9.2.0 # tam pin; native factory imzaları sürüme bağlı
 
 dev_dependencies:
   flutter_test:
@@ -102,6 +103,8 @@ dev_dependencies:
   # çözülüyordu, doğrudan bağımlılık olarak da beyan edildi (depend_on_referenced_packages).
   image_picker_platform_interface: ^2.11.1
   plugin_platform_interface: ^2.1.8
+  # video_trim_test.dart: sahte oynatıcı (transitif olarak zaten çözülüyor).
+  video_player_platform_interface: ^6.8.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -130,6 +133,7 @@ flutter:
     - assets/quran/quran_full.json
     - assets/quran/tafsir_muhtasar_tr.json
     - assets/illustrations/
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

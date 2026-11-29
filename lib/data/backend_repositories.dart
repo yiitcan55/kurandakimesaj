@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
+import 'package:dio/dio.dart' as dio;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +12,12 @@ import 'package:uuid/uuid.dart';
 import '../domain/meal_cues.dart';
 import '../domain/models.dart';
 import '../domain/recitation_timeline.dart';
-import '../features/ayah_finder/recite_controller.dart' show quranMatcherProvider;
+import '../domain/studio_card.dart';
+import '../domain/studio_layers.dart';
+import '../features/ayah_finder/recite_controller.dart'
+    show quranMatcherProvider;
 import '../features/quran/quran_screens.dart' show surahsProvider;
+import 'explore.dart';
 import 'video_speech.dart';
 
 /// Supabase istemcisi — başlatılmamışsa null (uygulama backend'siz de çalışır).
@@ -65,6 +71,13 @@ final isSignedInProvider = Provider<bool>((ref) {
   return ref.watch(supabaseGatewayProvider).isSignedIn;
 });
 
+/// Oturumdaki kullanıcının kimliği (çıkışta null). Arka plan yükleme kuyruğu
+/// bir işin başka hesap adına yayınlanmasını bununla engeller.
+final currentUserIdProvider = Provider<String?>((ref) {
+  ref.watch(authChangesProvider);
+  return ref.watch(supabaseClientProvider)?.auth.currentUser?.id;
+});
+
 // ── Modeller ────────────────────────────────────────────────────────────────
 
 class FeedPost {
@@ -85,10 +98,50 @@ class FeedPost {
     this.commentCount = 0,
     this.status = 'approved',
     this.caption = '',
+    this.tags = const [],
+    this.createdAt,
     this.audioUrl,
+    this.userAudioUrl,
+    this.square = false,
+    this.videoAudio = false,
     this.mealCues = const [],
     this.mealCueStyle = MealCueStyle.standard,
+    this.durationSec,
+    this.recitation = false,
+    this.mealOverlay = false,
+    this.cardStyle,
+    this.authorAvatarUrl,
+    this.authorUsername,
+    this.layers = const [],
+    this.audioStartSec = 0,
+    this.bgFx = LayerFx.none,
   });
+
+  /// Video arka planın efekti (`feed_posts.bg_fx`); göç/kolon yoksa yok.
+  final LayerFx bgFx;
+
+  /// Müziğin başlangıç noktası (sn, `feed_posts.audio_start_sec`); göç yoksa 0.
+  final double audioStartSec;
+
+  /// Video Edit katmanları (`feed_posts.layers`); kolon/göç yoksa boş.
+  final List<StudioLayer> layers;
+
+  /// Yazarın benzersiz kullanıcı adı (`@` olmadan); göç öncesi null.
+  final String? authorUsername;
+
+  /// Yazarın profil resmi (`profiles.avatar_url` embed'i); yoksa null →
+  /// arayüz baş harfe düşer.
+  final String? authorAvatarUrl;
+
+  /// Video Edit alanları (göç 20261119120000). Kolon yoksa null/false.
+  final double? durationSec;
+
+  /// Alafasy tilaveti `mealCues` sırasıyla çalınır.
+  final bool recitation;
+
+  /// Meal metni oynatıcıda video/kart üzerinde çizilir.
+  final bool mealOverlay;
+  final CardStyle? cardStyle;
 
   final String id;
   final String authorId;
@@ -122,15 +175,28 @@ class FeedPost {
   /// Kolon moderasyon göçüyle gelir; SELECT'te yoksa 'approved' (eski davranış).
   final String status;
 
-  /// Kullanıcının yazdığı açıklama. `createPost` bunu HER ZAMAN yazıyordu ama
-  /// `fromMap` hiç okumuyordu — ekranda görünen aslında `meal` idi. Bugün iki
-  /// yayın yolu da aynı metni ikisine birden yazdığı için **davranış
-  /// değişmiyor**; ayrıştıkları an doğru alan gösterilmiş olacak.
+  /// Kullanıcının yazdığı açıklama (videodaki metinden bağımsız; yayın
+  /// yollarının "Açıklama" alanı). Boşsa oynatıcı `meal`e düşer.
   final String caption;
+
+  /// Keşfet etiketleri (`reel_tags.slug`, 1–3; eski gönderilerde boş).
+  final List<String> tags;
+
+  /// Yayın zamanı (Keşfet tazeliği); satırda yoksa null.
+  final DateTime? createdAt;
 
   /// Küratörlü arka plan sesinin URL'i (`feed_audio_tracks` embed'inden).
   /// Kolon/göç yoksa null — istemci göçten bağımsız çalışır.
   final String? audioUrl;
+
+  /// Videodan ayrılan kullanıcı sesi (moderatör dinler); yoksa null.
+  final String? userAudioUrl;
+
+  /// Kare (1:1) Video Edit gönderisi; göç yoksa false.
+  final bool square;
+
+  /// Arka plan videosunun sesi diğer seslerle birlikte çalar; göç yoksa false.
+  final bool videoAudio;
 
   /// Zaman kodlu meal altyazısı (`meal_cues`) ve çizim stili. Kolon yoksa ya da
   /// bozuksa boş liste / standard — bozuk satır akışı düşürmez.
@@ -167,12 +233,29 @@ class FeedPost {
       commentCount: m['comment_count'] as int? ?? 0,
       status: m['status'] as String? ?? 'approved',
       caption: m['caption'] as String? ?? '',
+      tags: [for (final t in (m['tags'] as List?) ?? const []) t as String],
+      createdAt: DateTime.tryParse(m['created_at'] as String? ?? ''),
       // `feed_audio_tracks(url, title)` embed'i; göç uygulanmamışsa yok.
-      audioUrl: (m['feed_audio_tracks'] as Map?)?['url'] as String?,
+      // Küratörlü parça yoksa videodan ayrılan kullanıcı sesi çalar.
+      audioUrl:
+          (m['feed_audio_tracks'] as Map?)?['url'] as String? ??
+          m['user_audio_url'] as String?,
+      userAudioUrl: m['user_audio_url'] as String?,
+      square: m['square'] == true,
+      videoAudio: m['video_audio'] == true,
       mealCues: MealCue.listFromJson(m['meal_cues']),
       mealCueStyle: MealCueStyle.fromDb(
         m['meal_cue_style'] is String ? m['meal_cue_style'] as String : null,
       ),
+      durationSec: (m['duration_sec'] as num?)?.toDouble(),
+      recitation: m['recitation'] == 'alafasy',
+      mealOverlay: m['meal_overlay'] == true,
+      cardStyle: CardStyle.fromJson(m['card_style']),
+      authorAvatarUrl: profile is Map ? profile['avatar_url'] as String? : null,
+      authorUsername: profile is Map ? profile['username'] as String? : null,
+      layers: StudioLayer.listFromJson(m['layers']),
+      audioStartSec: (m['audio_start_sec'] as num?)?.toDouble() ?? 0,
+      bgFx: LayerFx.fromJson(m['bg_fx']) ?? LayerFx.none,
     );
   }
 }
@@ -185,11 +268,15 @@ class Comment {
     required this.authorName,
     required this.body,
     required this.createdAt,
+    this.authorUsername,
   });
 
   final String id;
   final String authorId;
   final String authorName;
+
+  /// Benzersiz kullanıcı adı (`@` olmadan); göç öncesi null.
+  final String? authorUsername;
   final String body;
   final DateTime createdAt;
 
@@ -201,6 +288,7 @@ class Comment {
       authorName:
           (profile is Map ? profile['display_name'] as String? : null) ??
           'Kullanıcı',
+      authorUsername: profile is Map ? profile['username'] as String? : null,
       body: m['body'] as String? ?? '',
       createdAt:
           DateTime.tryParse(m['created_at'] as String? ?? '') ?? DateTime.now(),
@@ -231,6 +319,11 @@ class ChatMessage {
 
 // ── Profil ──────────────────────────────────────────────────────────────────
 
+/// Reels oynatıcısının ihtiyaç duyduğu `feed_posts` seçimi (yazar, beğeni, ses).
+const kFeedPostSelect =
+    '*, profiles!feed_posts_author_id_fkey(display_name, username, avatar_url), '
+    'likes(user_id), feed_audio_tracks(url, title)';
+
 class ProfileRepository {
   ProfileRepository(this._client);
   final SupabaseClient? _client;
@@ -252,13 +345,41 @@ class ProfileRepository {
     await c.from('profiles').update({'display_name': name}).eq('id', uid);
   }
 
+  /// Kullanıcı adı kuralı — DB'deki `profiles_username_format` ile AYNI.
+  static final usernamePattern = RegExp(r'^[a-z0-9_.]{3,20}$');
+
+  /// Kullanıcı adını değiştirir. Biçim/benzersizlik DB'de zorlanır; burada
+  /// kullanıcıya anlamlı Türkçe hata verilsin diye önce yerelde denetlenir.
+  Future<void> updateUsername(String raw) async {
+    final c = _client;
+    final uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      throw StateError('Kullanıcı adı için giriş yapmanız gerekiyor.');
+    }
+    final name = raw.trim().toLowerCase().replaceFirst(RegExp('^@'), '');
+    if (!usernamePattern.hasMatch(name)) {
+      throw StateError(
+        'Kullanıcı adı 3–20 karakter olmalı; yalnız küçük harf (a-z), '
+        'rakam, alt çizgi ve nokta kullanılabilir.',
+      );
+    }
+    try {
+      await c.from('profiles').update({'username': name}).eq('id', uid);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw StateError('Bu kullanıcı adı alınmış. Başka bir ad deneyin.');
+      }
+      rethrow;
+    }
+  }
+
   Future<Map<String, dynamic>?> getUserProfile(String userId) async {
     final c = _client;
     if (c == null) return null;
     try {
       return await c
           .from('profiles')
-          .select('id, display_name, avatar_url')
+          .select('id, display_name, username, avatar_url')
           .eq('id', userId)
           .maybeSingle();
     } catch (_) {
@@ -291,6 +412,112 @@ class ProfileRepository {
       return (res as List).length;
     } catch (_) {
       return 0;
+    }
+  }
+
+  /// Takipçiler (`followers: true`) ya da takip edilenler — profil satırları
+  /// (id, display_name, avatar_url). İki sorgu: `follows`'un profiles'a İKİ
+  /// FK'si olduğundan embed adı belirsiz kalırdı. Hata yukarı atılır: boş
+  /// liste ile "yüklenemedi" ayrı gösterilir.
+  Future<List<Map<String, dynamic>>> getFollowList(
+    String userId, {
+    required bool followers,
+  }) async {
+    final c = _client;
+    if (c == null) return const [];
+    final key = followers ? 'follower_id' : 'following_id';
+    final rows = await c
+        .from('follows')
+        .select(key)
+        .eq(followers ? 'following_id' : 'follower_id', userId)
+        .order('created_at', ascending: false)
+        // ponytail: ilk 200 hesap; `inFilter` id'leri URL'e yazar, binlerce
+        // id istek sınırını aşar. Gerekirse sayfalama eklenir.
+        .limit(200);
+    final ids = [for (final r in rows) r[key] as String];
+    if (ids.isEmpty) return const [];
+    final profiles = await c
+        .from('profiles')
+        .select('id, display_name, username, avatar_url')
+        .inFilter('id', ids);
+    // Takip sırasını koru (en yeni önce).
+    final byId = {for (final p in profiles) p['id'] as String: p};
+    return [for (final id in ids) ?byId[id]];
+  }
+
+  /// Profil resmini `avatars/<uid>/avatar_<ms>.<ext>`'e yükleyip MODERASYON
+  /// kuyruğuna (`avatar_submissions`) gönderir. `profiles.avatar_url`'i
+  /// yalnız yönetici onayı (`moderate_avatar` RPC) yazar — kullanıcının o
+  /// kolona yazma yetkisi yok (göç 20261120120000). Zaman damgası CDN
+  /// önbelleğini kırar.
+  Future<void> updateAvatar(Uint8List bytes, {required String ext}) async {
+    final c = _client;
+    final uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      throw StateError('Profil resmi için giriş yapmanız gerekiyor.');
+    }
+    final e = ext.toLowerCase() == 'png' ? 'png' : 'jpg';
+    final path = '$uid/avatar_${DateTime.now().millisecondsSinceEpoch}.$e';
+    final bucket = c.storage.from('avatars');
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(
+        contentType: e == 'png' ? 'image/png' : 'image/jpeg',
+      ),
+    );
+    await c.from('avatar_submissions').upsert({
+      'user_id': uid,
+      'url': bucket.getPublicUrl(path),
+    });
+  }
+
+  /// Kullanıcının onay bekleyen profil resmi (yalnız kendisi görür); yoksa null.
+  Future<String?> myPendingAvatar() async {
+    final c = _client;
+    final uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) return null;
+    final row = await c
+        .from('avatar_submissions')
+        .select('url')
+        .eq('user_id', uid)
+        .maybeSingle();
+    return row?['url'] as String?;
+  }
+
+  /// Yönetici kuyruğu: bekleyen profil resimleri, en uzun bekleyen önce.
+  /// Satır: user_id, url, created_at, profiles(display_name). RLS yönetici
+  /// olmayana yalnız kendi satırını döndürür.
+  Future<List<Map<String, dynamic>>> fetchPendingAvatars() async {
+    final c = _client;
+    if (c == null) return const [];
+    final rows = await c
+        .from('avatar_submissions')
+        .select('user_id, url, created_at, profiles(display_name)')
+        .order('created_at', ascending: true)
+        .limit(50);
+    return [for (final r in rows) r];
+  }
+
+  /// Yönetici kararı: onay → `profiles.avatar_url`; red → yalnız kuyruktan
+  /// silinir. Yetki kontrolü RPC'de (`moderate_avatar`); hata yukarı atılır.
+  /// [url] yöneticinin ekranda gördüğü adres: kullanıcı arada yeni resim
+  /// gönderdiyse RPC kararı reddeder (görülmemiş resim onaylanmaz).
+  Future<void> moderateAvatar(
+    String userId, {
+    required String url,
+    required bool approve,
+  }) async {
+    final c = _client;
+    if (c == null) throw StateError('Bağlantı yok.');
+    try {
+      await c.rpc(
+        'moderate_avatar',
+        params: {'target': userId, 'expected_url': url, 'approve': approve},
+      );
+    } on PostgrestException catch (e) {
+      // RPC'nin Türkçe mesajı kullanıcıya olduğu gibi gösterilsin.
+      throw StateError(e.message);
     }
   }
 
@@ -349,17 +576,43 @@ class ProfileRepository {
   Future<List<FeedPost>> getUserPosts(String userId) async {
     final c = _client;
     if (c == null) return const [];
+    final myId = c.auth.currentUser?.id;
+    // Akışla aynı embed'ler: ızgaradan açılan Reels oynatıcısı yazar, beğeni
+    // ve küratörlü sesi doğru göstersin.
+    var q = c
+        .from('feed_posts')
+        .select(kFeedPostSelect)
+        .eq('author_id', userId);
+    // Başkasının gizlenmiş gönderisi gösterilmez; kendi bekleyenler rozetle kalır.
+    if (userId != myId) q = q.eq('is_hidden', false);
+    final rows = await q.order('created_at', ascending: false).limit(30);
+    return (rows as List)
+        .map((r) => FeedPost.fromMap(r as Map<String, dynamic>, myId: myId))
+        .toList(growable: false);
+  }
+
+  /// Verilen id'lerin gönderileri, [ids] sırasıyla (kaydedilen reelsler).
+  /// Silinmiş/gizlenmiş gönderiler sessizce düşer. Hata YUTULMAZ.
+  Future<List<FeedPost>> getPostsByIds(List<String> ids) async {
+    final c = _client;
+    if (c == null || ids.isEmpty) return const [];
+    final myId = c.auth.currentUser?.id;
     final rows = await c
         .from('feed_posts')
-        .select('*')
-        .eq('author_id', userId)
-        .order('created_at', ascending: false)
-        .limit(30);
-    // myId: null — ızgarada beğeni durumu gösterilmiyor, `likes` embed'i de
-    // çekilmiyor; `fromMap` ikisinin yokluğunda defansif.
-    return (rows as List)
-        .map((r) => FeedPost.fromMap(r as Map<String, dynamic>, myId: null))
-        .toList(growable: false);
+        .select(kFeedPostSelect)
+        .inFilter('id', ids)
+        .eq('is_hidden', false);
+    final byId = {
+      for (final r in rows as List)
+        (r as Map<String, dynamic>)['id'] as String: FeedPost.fromMap(
+          r,
+          myId: myId,
+        ),
+    };
+    return [
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
   }
 }
 
@@ -387,7 +640,14 @@ abstract interface class ISocialRepository {
   ///
   /// Hata YUTMAZ — çağıran kullanıcıya mesaj gösterebilsin diye [StateError]
   /// veya depolama istisnası yayılır.
-  Future<String> uploadPostMedia(Uint8List bytes, {required bool isVideo});
+  ///
+  /// [onProgress] gönderilen bayt oranını (0..1) bildirir — arka plan yükleme
+  /// bandı (`reel_upload_queue.dart`) için.
+  Future<String> uploadPostMedia(
+    Uint8List bytes, {
+    required bool isVideo,
+    void Function(double)? onProgress,
+  });
 
   Future<void> createPost({
     required String reference,
@@ -395,6 +655,7 @@ abstract interface class ISocialRepository {
     required String meal,
     String topic,
     String caption,
+    List<String> tags,
     String kind,
     String? mediaUrl,
     String? videoUrl,
@@ -402,6 +663,7 @@ abstract interface class ISocialRepository {
     String? audioTrackId,
     List<MealCue>? mealCues,
     MealCueStyle? mealCueStyle,
+    StudioReelExtras? studio,
   });
   Future<void> toggleLike(String postId, bool currentlyLiked);
   Future<void> follow(String userId);
@@ -471,12 +733,14 @@ Map<String, dynamic> buildFeedPostPayload({
   required String meal,
   String topic = '',
   String caption = '',
+  List<String> tags = const [],
   String? mediaUrl,
   String? videoUrl,
   String? templateId,
   String? audioTrackId,
   List<MealCue>? mealCues,
   MealCueStyle? mealCueStyle,
+  StudioReelExtras? studio,
 }) {
   final payload = <String, dynamic>{
     'author_id': uid,
@@ -487,6 +751,8 @@ Map<String, dynamic> buildFeedPostPayload({
     'topic': topic,
     'caption': caption,
   };
+  // Göç 20261121150000 öncesi kolon yok → yalnız doluysa yaz.
+  if (tags.isNotEmpty) payload['tags'] = tags;
   if (mediaUrl != null) payload['media_url'] = mediaUrl;
   if (videoUrl != null) payload['video_url'] = videoUrl;
   if (templateId != null) payload['template_id'] = templateId;
@@ -495,12 +761,115 @@ Map<String, dynamic> buildFeedPostPayload({
     payload['meal_cues'] = [for (final c in mealCues) c.toJson()];
     payload['meal_cue_style'] = (mealCueStyle ?? MealCueStyle.standard).db;
   }
+  if (studio != null) {
+    payload['duration_sec'] = (studio.durationSec * 10).round() / 10;
+    final hasCues = payload.containsKey('meal_cues');
+    if (studio.recitation && hasCues) payload['recitation'] = 'alafasy';
+    payload['meal_overlay'] = studio.mealOverlay && hasCues;
+    if (studio.cardStyle != null) {
+      payload['card_style'] = studio.cardStyle!.toJson();
+    }
+    if (studio.layers.isNotEmpty) {
+      payload['layers'] = StudioLayer.listToJson(studio.layers);
+    }
+    if (audioTrackId != null && studio.audioStartSec > 0) {
+      payload['audio_start_sec'] = (studio.audioStartSec * 10).round() / 10;
+    }
+    if (studio.userAudioUrl != null && audioTrackId == null) {
+      payload['user_audio_url'] = studio.userAudioUrl;
+    }
+    if (kind == 'video' && !studio.bgFx.isNone) {
+      payload['bg_fx'] = studio.bgFx.toJson();
+    }
+    // Göç 20261129120000 öncesi kolon yok → yalnız true ise yaz.
+    if (studio.square) payload['square'] = true;
+    if (kind == 'video' && studio.videoAudio) payload['video_audio'] = true;
+  }
   return payload;
+}
+
+/// App Store inceleme demo hesabı: yönetici olsa da gönderisi kuyruğa girer —
+/// Apple'a "her içerik onaydan geçer" beyan edildi (Guideline 1.2), inceleyici
+/// bunu bu hesapla doğruluyor.
+const String kReviewDemoEmail = 'test@gmail.com';
+
+/// Yönetici kendi gönderisini doğrudan yayınlar (kuyruk yok). Sunucuda
+/// `feed_posts_moderation_guard` zaten yalnız yöneticide istemcinin
+/// gönderdiği `status`u korur; yönetici olmayanın 'approved'ı 'pending'e
+/// çevrilir — bu yüzden istemci kararı güvenlik sınırı DEĞİL, yalnız kolaylık.
+bool canPublishDirectly({required bool isAdmin, String? email}) =>
+    isAdmin && email?.toLowerCase() != kReviewDemoEmail;
+
+/// Oturumdaki hesap gönderiyi doğrudan mı yayınlar? (Mesaj seçimi için;
+/// asıl karar `createPost` anında sunucudan yeniden okunur.)
+final publishesDirectlyProvider = FutureProvider<bool>((ref) async {
+  ref.watch(isSignedInProvider);
+  final c = ref.watch(supabaseGatewayProvider).client;
+  final u = c?.auth.currentUser;
+  if (c == null || u == null) return false;
+  try {
+    final me = await c
+        .from('profiles')
+        .select('is_admin')
+        .eq('id', u.id)
+        .maybeSingle();
+    return canPublishDirectly(isAdmin: me?['is_admin'] == true, email: u.email);
+  } catch (_) {
+    return false;
+  }
+});
+
+/// Yayın sonrası bilgi metni.
+String publishedMessageFor(bool direct) => direct
+    ? "Yayınlandı — Reels'te görünüyor."
+    : "İçeriğin incelemeye alındı. Onaylandığında Reels'te yayınlanacak.";
+
+/// Yükleme gövdesi: 64 KB'lık GÖRÜNÜMLER (kopya yok) — dio her parçada
+/// `onSendProgress` bildirir; 20 MB'lık video bellekte ikinci kez kopyalanmaz.
+Stream<Uint8List> uploadChunks(Uint8List bytes) async* {
+  const chunk = 64 * 1024;
+  for (var i = 0; i < bytes.length; i += chunk) {
+    yield Uint8List.sublistView(
+      bytes,
+      i,
+      i + chunk > bytes.length ? bytes.length : i + chunk,
+    );
+  }
+}
+
+/// Depolama yüklemesi hatası → kullanıcı mesajı. 4xx'te bağlantıyı suçlamaz
+/// ("Tekrar dene" aynı hatayı tekrarlar, kullanıcı yanlış yöne gitmesin).
+String uploadFailureMessage(dio.DioException e) {
+  switch (e.type) {
+    case dio.DioExceptionType.connectionError:
+    case dio.DioExceptionType.connectionTimeout:
+    case dio.DioExceptionType.sendTimeout:
+    case dio.DioExceptionType.receiveTimeout:
+      return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
+    default:
+  }
+  final code = e.response?.statusCode;
+  return switch (code) {
+    401 ||
+    403 => 'Yükleme izni reddedildi. Çıkış yapıp yeniden giriş yapmayı dene.',
+    413 => 'Dosya sunucu için çok büyük.',
+    null => 'Yükleme tamamlanamadı. Tekrar dene.',
+    _ => 'Yükleme tamamlanamadı (sunucu hatası $code). Tekrar dene.',
+  };
 }
 
 class SocialRepository implements ISocialRepository {
   SocialRepository(this._client);
   final SupabaseClient? _client;
+  // Zaman aşımları: ölü soket bir yüklemeyi (ve arkasındaki kuyruğu) sonsuza
+  // dek bekletmesin. Gönderim süresi dosya boyuna bağlı → yalnız bağlanma ve
+  // gövde bittikten sonraki yanıt için sınır.
+  final _dio = dio.Dio(
+    dio.BaseOptions(
+      connectTimeout: const Duration(seconds: 20),
+      receiveTimeout: const Duration(seconds: 60),
+    ),
+  );
 
   @override
   bool get available => _client != null && _client.auth.currentUser != null;
@@ -510,31 +879,36 @@ class SocialRepository implements ISocialRepository {
     final c = _client;
     if (c == null) return const [];
     final myId = c.auth.currentUser?.id;
+    // Keşfet: en yeni [ExploreConfig.candidates] aday çekilir, kullanıcının
+    // etiket ilgisine göre sıralanır (lib/data/explore.dart).
+    final config = await fetchExploreConfig(c);
     final rows = await c
         .from('feed_posts')
-        .select(
-          '*, profiles!feed_posts_author_id_fkey(display_name), '
-          'likes(user_id), feed_audio_tracks(url, title)',
-        )
+        .select(kFeedPostSelect)
         .eq('is_hidden', false)
         .order('created_at', ascending: false)
-        .limit(50);
+        .limit(config.candidates);
     final posts = (rows as List)
         .map((r) => FeedPost.fromMap(r as Map<String, dynamic>, myId: myId))
         .toList();
-    return filterBlockedFeedPosts(posts, await fetchBlockedUserIds());
+    final visible = filterBlockedFeedPosts(posts, await fetchBlockedUserIds());
+    if (myId == null) return visible;
+    return rankForMe(c, visible, config);
   }
 
   static const _postMediaBucket = 'post-media';
+  static final _rand = Random();
 
   @override
   Future<String> uploadPostMedia(
     Uint8List bytes, {
     required bool isVideo,
+    void Function(double)? onProgress,
   }) async {
     final c = _client;
     final uid = c?.auth.currentUser?.id;
-    if (c == null || uid == null) {
+    final token = c?.auth.currentSession?.accessToken;
+    if (c == null || uid == null || token == null) {
       throw StateError('Yüklemek için giriş yapmanız gerekiyor.');
     }
     // Boyut kapısı: seçim ekranındaki kontrolün son savunması. Yükleme
@@ -544,17 +918,39 @@ class SocialRepository implements ISocialRepository {
       throw StateError('Dosya çok büyük (en fazla 20 MB).');
     }
     // Yol '<uid>/...' olmalı: bucket RLS'i sahiplik için bunu şart koşar.
+    // Rastgele son ek: aynı milisaniyede başlayan iki yükleme (x-upsert:false)
+    // 409 ile çakışmasın.
     final path =
-        '$uid/${DateTime.now().millisecondsSinceEpoch}.${isVideo ? 'mp4' : 'png'}';
-    await c.storage
-        .from(_postMediaBucket)
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: isVideo ? 'video/mp4' : 'image/png',
-          ),
-        );
+        '$uid/${DateTime.now().millisecondsSinceEpoch}-'
+        '${_rand.nextInt(1 << 32).toRadixString(36)}.${isVideo ? 'mp4' : 'png'}';
+    // storage_client'ın uploadBinary'si ilerleme bildirmiyor → aynı uç noktaya
+    // (`POST /object/<bucket>/<path>`, aynı RLS) dio ile ham gövde gönderilir.
+    // Token her istekte taze okunur: uzun yüklemede oturum yenilenmiş olabilir.
+    try {
+      await _dio.post<void>(
+        '${c.storage.url}/object/$_postMediaBucket/$path',
+        data: uploadChunks(bytes),
+        options: dio.Options(
+          headers: {
+            // Büyük/küçük harf farkıyla çift başlık olmasın.
+            for (final h in c.storage.headers.entries)
+              if (h.key.toLowerCase() != 'content-type' &&
+                  h.key.toLowerCase() != 'authorization')
+                h.key: h.value,
+            'Authorization': 'Bearer $token',
+            dio.Headers.contentTypeHeader: isVideo ? 'video/mp4' : 'image/png',
+            dio.Headers.contentLengthHeader: bytes.length,
+            'cache-control': 'max-age=3600',
+            'x-upsert': 'false',
+          },
+        ),
+        onSendProgress: onProgress == null || bytes.isEmpty
+            ? null
+            : (sent, _) => onProgress(sent / bytes.length),
+      );
+    } on dio.DioException catch (e) {
+      throw StateError(uploadFailureMessage(e));
+    }
     return c.storage.from(_postMediaBucket).getPublicUrl(path);
   }
 
@@ -565,6 +961,7 @@ class SocialRepository implements ISocialRepository {
     required String meal,
     String topic = '',
     String caption = '',
+    List<String> tags = const [],
     String kind = 'still',
     String? mediaUrl,
     String? videoUrl,
@@ -572,6 +969,7 @@ class SocialRepository implements ISocialRepository {
     String? audioTrackId,
     List<MealCue>? mealCues,
     MealCueStyle? mealCueStyle,
+    StudioReelExtras? studio,
   }) async {
     // Sunucudaki feed_posts_kind_check'in istemci karşılığı. Sessizce
     // düzeltmiyoruz: geçersiz değer çağıranın hatasıdır, 23514'ü beklemeden
@@ -590,14 +988,71 @@ class SocialRepository implements ISocialRepository {
       meal: meal,
       topic: topic,
       caption: caption,
+      tags: tags,
       mediaUrl: mediaUrl,
       videoUrl: videoUrl,
       templateId: templateId,
       audioTrackId: audioTrackId,
       mealCues: mealCues,
       mealCueStyle: mealCueStyle,
+      studio: studio,
     );
-    await c.from('feed_posts').insert(payload);
+    final me = await c
+        .from('profiles')
+        .select('is_admin')
+        .eq('id', uid)
+        .maybeSingle();
+    final direct = canPublishDirectly(
+      isAdmin: me?['is_admin'] == true,
+      email: c.auth.currentUser?.email,
+    );
+    if (direct) payload['status'] = 'approved';
+    try {
+      await c.from('feed_posts').insert(payload);
+    } on PostgrestException catch (e) {
+      // Göç 20261119120000 üretimde yoksa: yeni kolon bilinmiyor (PGRST204)
+      // ya da eski meal_cues CHECK'i still kartı reddediyor (23514). Video
+      // Edit alanları olmadan bir kez daha dene — gönderi kaybolmasın.
+      if (studio == null || (e.code != 'PGRST204' && e.code != '23514')) {
+        rethrow;
+      }
+      // Katmanlı / kırpılmış müzikli gönderide yedek YOK: o alanlar olmadan
+      // yeniden denemek, kullanıcının kurduğundan FARKLI bir gönderi yayınlardı.
+      if (studio.layers.isNotEmpty ||
+          payload.containsKey('audio_start_sec') ||
+          payload.containsKey('user_audio_url') ||
+          payload.containsKey('bg_fx') ||
+          payload.containsKey('square') ||
+          payload.containsKey('video_audio')) {
+        throw StateError(
+          'Düzenlemeler kaydedilemedi. Uygulamayı güncelleyip tekrar dene.',
+        );
+      }
+      debugPrint(
+        'createPost: Video Edit alanları reddedildi (${e.code}), '
+        'eski biçimle yeniden deneniyor',
+      );
+      await c
+          .from('feed_posts')
+          .insert(
+            buildFeedPostPayload(
+              uid: uid,
+              kind: kind,
+              reference: reference,
+              arabic: arabic,
+              meal: meal,
+              topic: topic,
+              caption: caption,
+              tags: tags,
+              mediaUrl: mediaUrl,
+              videoUrl: videoUrl,
+              templateId: templateId,
+              audioTrackId: audioTrackId,
+              mealCues: kind == 'video' ? mealCues : null,
+              mealCueStyle: mealCueStyle,
+            )..addAll({if (direct) 'status': 'approved'}),
+          );
+    }
   }
 
   @override
@@ -636,7 +1091,7 @@ class SocialRepository implements ISocialRepository {
     try {
       final rows = await c
           .from('comments')
-          .select('*, profiles!comments_user_id_fkey(display_name)')
+          .select('*, profiles!comments_user_id_fkey(display_name, username)')
           .eq('post_id', postId)
           .order('created_at', ascending: true)
           .limit(200);
@@ -786,7 +1241,7 @@ class SocialRepository implements ISocialRepository {
     final rows = await c
         .from('feed_posts')
         .select(
-          '*, profiles!feed_posts_author_id_fkey(display_name), likes(user_id)',
+          '*, profiles!feed_posts_author_id_fkey(display_name, username), likes(user_id)',
         )
         .eq('status', 'pending')
         // Kuyruk: en uzun bekleyen önce.
@@ -831,11 +1286,11 @@ class SocialRepository implements ISocialRepository {
         .select(
           '*, profiles!reports_reporter_id_fkey(display_name), '
           'feed_posts(id, kind, reference, meal, caption, thumbnail_url, '
-          'status, author_id), '
+          'status, author_id, user_audio_url), '
           // Yorum yazarı da gömülü gelir: yönetici kimin yazdığını görmeden
           // silme kararı veremez.
           'comments(id, body, user_id, '
-          'profiles!comments_user_id_fkey(display_name))',
+          'profiles!comments_user_id_fkey(display_name, username))',
         )
         .order('created_at', ascending: false)
         .limit(100);
@@ -1028,7 +1483,9 @@ class ReelAudioTrack {
 
 /// Küratörlü müzik listesi. Göç uygulanmamışsa boş döner — stüdyodaki "Müzik"
 /// şeridi sessizce gizlenir, ekran çökmez.
-final reelAudioTracksProvider = FutureProvider<List<ReelAudioTrack>>((ref) async {
+final reelAudioTracksProvider = FutureProvider<List<ReelAudioTrack>>((
+  ref,
+) async {
   final c = ref.watch(supabaseClientProvider);
   if (c == null) return const [];
   try {
@@ -1099,7 +1556,7 @@ abstract interface class IAyahFinderRepository {
   Future<AyahFinderResult> findFromVideo(String filePath);
 }
 
-/// Video kapsamı: kısa video. Meal Düzenle'de bundan büyüğü cihaz
+/// Video kapsamı: kısa video. Bundan büyüğü cihaz
 /// tanıyıcısına verilmez; Reels yüklemesinde de aynı sınır geçerlidir.
 const int kAyahVideoMaxBytes = 20 * 1024 * 1024;
 
@@ -1180,7 +1637,8 @@ class AyahFinderRepository implements IAyahFinderRepository {
   @override
   Future<AyahFinderResult> findFromVideo(String filePath) async {
     final ref = _ref;
-    if (ref == null || !await ref.read(videoSpeechServiceProvider).isSupported()) {
+    if (ref == null ||
+        !await ref.read(videoSpeechServiceProvider).isSupported()) {
       return _error('device_unsupported');
     }
     return _findOnDevice(ref, filePath);
@@ -1218,16 +1676,23 @@ class AyahFinderRepository implements IAyahFinderRepository {
       final matcher = await ref.read(quranMatcherProvider.future);
       var names = const <int, String>{};
       try {
-        names = {for (final s in await ref.read(surahsProvider.future)) s.number: s.nameTr};
+        names = {
+          for (final s in await ref.read(surahsProvider.future))
+            s.number: s.nameTr,
+        };
       } catch (e) {
-        debugPrint('Videodan Meal: sure adları okunamadı: $e'); // "Sure N" ile devam
+        debugPrint(
+          'Videodan Meal: sure adları okunamadı: $e',
+        ); // "Sure N" ile devam
       }
       // ponytail: eşleştirme ana iş parçacığında (bölüm başına ~5-15 ms); çok
       // uzun videoda takılırsa Isolate'e taşı (eşleştirici kopyası pahalı).
       return analyzeRecitation(segments, matcher, names);
     } on PlatformException catch (e) {
       debugPrint('Videodan Meal: ses tanıma hatası: ${e.code} ${e.message}');
-      return _error(_speechCodes.contains(e.code) ? e.code : 'speech_unavailable');
+      return _error(
+        _speechCodes.contains(e.code) ? e.code : 'speech_unavailable',
+      );
     } catch (e) {
       debugPrint('Videodan Meal: cihazda tanıma başarısız: $e');
       return _error('speech_unavailable');
@@ -1269,6 +1734,37 @@ class SyncRepository {
       'meal': meal,
       'note': note,
     });
+  }
+
+  Future<void> pushSavedReel(String postId) async {
+    final c = _client;
+    final uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) return;
+    await c.from('saved_reels').upsert({'user_id': uid, 'post_id': postId});
+  }
+
+  Future<void> deleteSavedReel(String postId) async {
+    final c = _client;
+    final uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) return;
+    await c
+        .from('saved_reels')
+        .delete()
+        .eq('user_id', uid)
+        .eq('post_id', postId);
+  }
+
+  /// Buluttaki kayıtlar (yeniden eskiye). Oturum yoksa boş.
+  Future<List<String>> fetchSavedReelIds() async {
+    final c = _client;
+    final uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) return const [];
+    final rows = await c
+        .from('saved_reels')
+        .select('post_id')
+        .eq('user_id', uid)
+        .order('created_at', ascending: false);
+    return [for (final r in rows as List) (r as Map)['post_id'] as String];
   }
 }
 
@@ -1312,6 +1808,14 @@ final cloudReelsProvider = FutureProvider<List<FeedPost>>((ref) async {
 
 /// Onay bekleyen gönderiler (yönetici moderasyon kuyruğu).
 /// [isSignedInProvider] izlenir — bkz. [cloudReelsProvider] açıklaması.
+/// Yönetici: onay bekleyen profil resimleri (bkz. [ProfileRepository.fetchPendingAvatars]).
+final pendingAvatarsProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) async {
+  ref.watch(isSignedInProvider);
+  return ref.watch(profileRepositoryProvider).fetchPendingAvatars();
+});
+
 final pendingPostsProvider = FutureProvider<List<FeedPost>>((ref) async {
   ref.watch(isSignedInProvider);
   final repo = ref.watch(socialRepositoryProvider);

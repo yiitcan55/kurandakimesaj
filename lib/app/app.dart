@@ -19,6 +19,7 @@ import '../ui/core/theme/app_colors.dart';
 import '../ui/core/theme/app_theme.dart';
 import 'app_config.dart';
 import 'router.dart';
+import '../features/community/reel_upload_banner.dart';
 
 /// main()'in ProviderScope override'larını kurması için gereken hazır kaynaklar.
 typedef BootstrapResult = (SharedPreferences prefs, AppDatabase db);
@@ -81,16 +82,21 @@ class _KuranAppState extends ConsumerState<KuranApp> {
     // Uygulama widget tıklamasıyla soğuk başlatıldıysa.
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetClick);
 
-    // Paylaş menüsünden gelen görsel → Ayet Bul; video/bağlantı → Meal Düzenle.
-    _shareSub =
-        ReceiveSharingIntent.instance.getMediaStream().listen(_onShared);
-    ReceiveSharingIntent.instance.getInitialMedia().then((files) {
-      _onShared(files);
-      ReceiveSharingIntent.instance.reset();
-      // Önceki oturumdan kalan yetim video silinir; yeni paylaşılana dokunulmaz.
-      return ref.read(mealVideoStoreProvider).sweepOrphan(
-          except: files.isEmpty ? null : files.first.path);
-    }).catchError((Object e) => debugPrint('Yetim video temizliği: $e'));
+    // Paylaş menüsünden gelen görsel → Ayet Bul; video/bağlantı → Meal ve Tefsir Bul.
+    _shareSub = ReceiveSharingIntent.instance.getMediaStream().listen(
+      _onShared,
+    );
+    ReceiveSharingIntent.instance
+        .getInitialMedia()
+        .then((files) {
+          _onShared(files);
+          ReceiveSharingIntent.instance.reset();
+          // Önceki oturumdan kalan yetim video silinir; yeni paylaşılana dokunulmaz.
+          return ref
+              .read(mealVideoStoreProvider)
+              .sweepOrphan(except: files.isEmpty ? null : files.first.path);
+        })
+        .catchError((Object e) => debugPrint('Yetim video temizliği: $e'));
   }
 
   /// homeWidget://prayer → /prayer, homeWidget://ayah → /daily-ayah.
@@ -101,7 +107,7 @@ class _KuranAppState extends ConsumerState<KuranApp> {
   }
 
   /// Paylaşılan ilk görsel/video/metni ilgili ekrana aktar: görsel → Ayet Bul,
-  /// video ve bağlantı → Meal Düzenle.
+  /// video ve bağlantı → Meal ve Tefsir Bul.
   ///
   /// Video: kullanıcının kendi cihazındaki dosya (WhatsApp/Telegram'dan gelen
   /// tilavet videosu, galeriye kaydedilmiş klip, ekran kaydı). Uygulama hiçbir
@@ -113,8 +119,7 @@ class _KuranAppState extends ConsumerState<KuranApp> {
       SharedMediaType.image => (imagePath: f.path, videoPath: null, url: null),
       SharedMediaType.video => (imagePath: null, videoPath: f.path, url: null),
       SharedMediaType.text ||
-      SharedMediaType.url =>
-        (imagePath: null, videoPath: null, url: f.path),
+      SharedMediaType.url => (imagePath: null, videoPath: null, url: f.path),
       _ => null,
     };
     if (input == null) return;
@@ -162,7 +167,8 @@ class _KuranAppState extends ConsumerState<KuranApp> {
         return MediaQuery.withClampedTextScaling(
           minScaleFactor: 1.0,
           maxScaleFactor: 1.3,
-          child: child!,
+          // Arka plan Reels yükleme bandı her rotanın üstünde görünsün.
+          child: Stack(children: [child!, const ReelUploadBanner()]),
         );
       },
       routerConfig: router,

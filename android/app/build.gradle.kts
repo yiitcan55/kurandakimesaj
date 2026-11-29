@@ -27,12 +27,15 @@ android {
 
     defaultConfig {
         applicationId = "com.kurandakimesaj.app"
-        // flutter_local_notifications / geolocator / just_audio için minSdk 23.
-        minSdk = flutter.minSdkVersion
+        // google_mobile_ads 9.x minSdk 24 ister (önceki taban 23).
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+        // AdMob uygulama kimliği: Codemagic/ortam değişkeni; yoksa Google test kimliği.
+        manifestPlaceholders["admobAppId"] =
+            System.getenv("ADMOB_APP_ID_ANDROID") ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
     signingConfigs {
@@ -55,6 +58,11 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Video Edit "Reelsi kaydet" (ReelExportChannel): cihazda MP4. Sürüm
+    // video_player_android'in getirdiği media3-exoplayer ile AYNI tutulur.
+    implementation("androidx.media3:media3-transformer:1.9.2")
+    implementation("androidx.media3:media3-effect:1.9.2")
+    implementation("androidx.media3:media3-common:1.9.2")
 }
 
 kotlin {

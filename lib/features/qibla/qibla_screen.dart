@@ -17,7 +17,10 @@ final qiblaBearingProvider = FutureProvider<double>((ref) async {
   final svc = ref.read(prayerServiceProvider);
   final loc = await ref.read(locationServiceProvider).current();
   if (loc == null) {
-    return svc.qiblaBearing(LocationService.defaultLat, LocationService.defaultLng);
+    return svc.qiblaBearing(
+      LocationService.defaultLat,
+      LocationService.defaultLng,
+    );
   }
   return svc.qiblaBearing(loc.lat, loc.lng);
 });
@@ -43,7 +46,10 @@ class QiblaScreen extends ConsumerWidget {
             Expanded(
               child: bearing.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (qiblaBearing) {
                   final deviceHeading = heading.value;
                   final hasSensor = deviceHeading != null;
@@ -54,8 +60,7 @@ class QiblaScreen extends ConsumerWidget {
                   final angleRad = info.angleToQibla * math.pi / 180;
                   return CenteredScrollBody(
                     builder: (context, maxHeight) {
-                      final dial =
-                          CenteredScrollBody.dialSize(maxHeight, 300);
+                      final dial = CenteredScrollBody.dialSize(maxHeight, 300);
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -92,8 +97,11 @@ class QiblaScreen extends ConsumerWidget {
                                     border: Border.all(color: AppColors.line),
                                     boxShadow: AppColors.cardShadow,
                                   ),
-                                  child: Icon(PhosphorIconsRegular.mosque,
-                                      color: AppColors.goldInk, size: 24),
+                                  child: Icon(
+                                    PhosphorIconsRegular.mosque,
+                                    color: AppColors.goldInk,
+                                    size: 24,
+                                  ),
                                 ),
                               ),
                             ),
@@ -101,32 +109,40 @@ class QiblaScreen extends ConsumerWidget {
                           const SizedBox(height: 24),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 7),
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.goldFaint,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               'Kıble açısı ${qiblaBearing.toStringAsFixed(0)}°',
-                              style: AppTypography.body(
-                                size: 14,
-                                weight: FontWeight.w600,
-                                color: AppColors.goldInk,
-                              ).copyWith(fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ]),
+                              style:
+                                  AppTypography.body(
+                                    size: 14,
+                                    weight: FontWeight.w600,
+                                    color: AppColors.goldInk,
+                                  ).copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                             ),
                           ),
                           const SizedBox(height: 20),
                           if (!hasSensor)
                             Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                              ),
                               child: Text(
                                 'Cihazınızda pusula sensörü algılanamadı. Ok, kuzeye göre Kâbe yönünü (${qiblaBearing.toStringAsFixed(0)}°) gösterir.',
                                 textAlign: TextAlign.center,
                                 style: AppTypography.body(
-                                    size: 13, color: AppColors.muted),
+                                  size: 13,
+                                  color: AppColors.muted,
+                                ),
                               ),
                             ),
                         ],

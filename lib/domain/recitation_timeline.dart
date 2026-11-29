@@ -17,7 +17,9 @@ const _tie = 1e-9;
 
 // Tilavet öncesi söylenen, ayet OLMAYAN kalıplar. İstiaze `الشيطان` yüzünden
 // Yâsîn 36:60'a oturup sıralı atamada 58-59'u düşürürdü.
-final _istiaze = ArabicNormalizer.tokenize('أعوذ بالله من الشيطان الرجيم').toSet();
+final _istiaze = ArabicNormalizer.tokenize(
+  'أعوذ بالله من الشيطان الرجيم',
+).toSet();
 final _basmala = ArabicNormalizer.tokenize('بسم الله الرحمن الرحيم').toSet();
 
 enum _Ritual { none, istiaze, basmala }
@@ -47,7 +49,10 @@ typedef _Pick = ({SpeechSegment seg, QuranHit hit});
 /// iOS `SFSpeechRecognizer` kelime düzeyinde zaman verir; Android bölüm verir.
 /// Kelimeleri, aralarındaki boşluk [gap] saniyeyi aşınca yeni bölüme ayırır
 /// (tilavetteki vakıf duraklamaları ≈ Android tanıyıcısının bölümleri).
-List<SpeechSegment> wordsToSegments(List<SpeechSegment> words, {double gap = 0.6}) {
+List<SpeechSegment> wordsToSegments(
+  List<SpeechSegment> words, {
+  double gap = 0.6,
+}) {
   final out = <SpeechSegment>[];
   final buf = StringBuffer();
   var start = 0.0, end = 0.0;
@@ -80,33 +85,42 @@ AyahFinderResult analyzeRecitation(
   Map<int, String> surahNames,
 ) {
   String name(int surah) => surahNames[surah] ?? 'Sure $surah';
-  final spoken = [for (final s in segments) if (s.text.trim().isNotEmpty) s];
+  final spoken = [
+    for (final s in segments)
+      if (s.text.trim().isNotEmpty) s,
+  ];
   final fullText = [for (final s in spoken) s.text.trim()].join(' ');
 
   final parts = <_Part>[];
   for (final s in spoken) {
     final tokens = ArabicNormalizer.tokenize(s.text);
     final ritual = _ritualOf(tokens);
-    parts.add(_Part(
-      s,
-      tokens,
-      ritual,
-      ritual == _Ritual.none
-          ? matcher.match(s.text, limit: _candidateLimit, minScore: _minScore)
-          : const [],
-    ));
+    parts.add(
+      _Part(
+        s,
+        tokens,
+        ritual,
+        ritual == _Ritual.none
+            ? matcher.match(s.text, limit: _candidateLimit, minScore: _minScore)
+            : const [],
+      ),
+    );
   }
   if (parts.every((p) => p.hits.isEmpty)) {
-    return AyahFinderResult(status: AyahFinderStatus.notFound, extractedArabic: fullText);
+    return AyahFinderResult(
+      status: AyahFinderStatus.notFound,
+      extractedArabic: fullText,
+    );
   }
 
   AyahFinderResult ambiguous() => AyahFinderResult(
-        status: AyahFinderStatus.ambiguous,
-        extractedArabic: fullText,
-        matches: [
-          for (final h in matcher.match(fullText)) _wholeHit(matcher, h, name(h.surah)),
-        ],
-      );
+    status: AyahFinderStatus.ambiguous,
+    extractedArabic: fullText,
+    matches: [
+      for (final h in matcher.match(fullText))
+        _wholeHit(matcher, h, name(h.surah)),
+    ],
+  );
 
   // ── Baskın sure: her bölümün sure başına en iyi skoru toplanır ────────────
   // Pay, ikinci sureye göre ölçülür: `الرحمن الرحيم` gibi ortak kalıplar onlarca
@@ -120,7 +134,8 @@ AyahFinderResult analyzeRecitation(
     }
     best.forEach((s, v) => totals[s] = (totals[s] ?? 0) + v);
   }
-  final ranked = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  final ranked = totals.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
   final dominant = ranked.first.key;
   final top = ranked.first.value;
   final second = ranked.length > 1 ? ranked[1].value : 0.0;
@@ -135,7 +150,12 @@ AyahFinderResult analyzeRecitation(
       // Besmele yalnız Fatiha'da ayettir (1:1).
       if (dominant == 1 && prevTo <= 1) {
         final words = p.tokens.where(_basmala.contains).toSet().length;
-        pick = QuranHit(surah: 1, fromAyah: 1, toAyah: 1, score: words / _basmala.length);
+        pick = QuranHit(
+          surah: 1,
+          fromAyah: 1,
+          toAyah: 1,
+          score: words / _basmala.length,
+        );
       }
     } else {
       for (final h in p.hits) {
@@ -157,7 +177,9 @@ AyahFinderResult analyzeRecitation(
 
   // ── Aralık: ≤2 ayetlik boşluklar doldurulur; daha büyük boşluk kümeyi böler,
   // en yüksek skor toplamlı küme kalır (sıçrayan tek yanlış atama aralığı şişirmez).
-  final clusters = <List<_Pick>>[[picks.first]];
+  final clusters = <List<_Pick>>[
+    [picks.first],
+  ];
   for (final pk in picks.skip(1)) {
     if (pk.hit.fromAyah - clusters.last.last.hit.toAyah - 1 > _gapFill) {
       clusters.add([pk]);
@@ -196,14 +218,16 @@ AyahFinderResult analyzeRecitation(
           confidence: math.max(last.confidence, hit.score),
         );
       } else {
-        timeline.add(AyahTimelineEntry(
-          startSec: start,
-          endSec: end,
-          surah: v.surah,
-          ayah: v.ayah,
-          reference: '${name(v.surah)}, ${v.ayah}',
-          confidence: hit.score,
-        ));
+        timeline.add(
+          AyahTimelineEntry(
+            startSec: start,
+            endSec: end,
+            surah: v.surah,
+            ayah: v.ayah,
+            reference: '${name(v.surah)}, ${v.ayah}',
+            confidence: hit.score,
+          ),
+        );
       }
     }
   }
@@ -221,7 +245,8 @@ AyahFinderResult analyzeRecitation(
     extractedArabic: fullText,
     matches: [
       for (final v in matcher.versesOf(
-          QuranHit(surah: dominant, fromAyah: from, toAyah: to, score: 0)))
+        QuranHit(surah: dominant, fromAyah: from, toAyah: to, score: 0),
+      ))
         AyahMatch(
           reference: '$n, ${v.ayah}',
           surah: v.surah,

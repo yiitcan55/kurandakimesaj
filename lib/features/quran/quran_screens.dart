@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../home/continue_state.dart';
 import '../../ui/core/app_icons.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../data/ayah_audio.dart';
 import '../../data/device_services.dart';
 import '../../data/local/app_database.dart';
 import '../../data/repositories.dart';
@@ -12,6 +14,7 @@ import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../../ui/core/ayah_note.dart';
 import '../../ui/core/widgets.dart';
+import '../../domain/turkish_text.dart';
 
 /// Sepya okuma modu kendi SABİT paletini kurar ve global temadan bağımsızdır.
 /// Bu yüzden sepya zemininin üstünde `AppColors.cream/muted/goldInk/lineSoft`
@@ -55,11 +58,6 @@ final surahsProvider = FutureProvider<List<Surah>>(
 final surahAyahsProvider = FutureProvider.family<List<Ayah>, int>(
   (ref, number) => ref.read(contentRepositoryProvider).ayahsForSurah(number),
 );
-
-String _ayahAudioUrl(int surah, int ayah) {
-  String p(int n) => n.toString().padLeft(3, '0');
-  return 'https://everyayah.com/data/Alafasy_128kbps/${p(surah)}${p(ayah)}.mp3';
-}
 
 /// Tilavet oynatıcı durumu — hangi sure/ayet çalıyor, sıradaki konum, oynuyor mu.
 class QuranPlayback {
@@ -153,7 +151,7 @@ class QuranPlayerController extends Notifier<QuranPlayback> {
 
   Future<void> _play(int surahNumber, String surahName, int ayah) =>
       _audio.playUrl(
-        _ayahAudioUrl(surahNumber, ayah),
+        ayahAudioUrl(surahNumber, ayah),
         title: AudioService.mediaTitleFor(surahName, ayah),
       );
 
@@ -231,7 +229,7 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
               child: TextField(
-                onChanged: (v) => setState(() => _query = v.toLowerCase()),
+                onChanged: (v) => setState(() => _query = trSearchKey(v)),
                 style: AppTypography.body(size: 16, color: AppColors.cream),
                 decoration: const InputDecoration(
                   hintText: 'Sure ara...',
@@ -288,7 +286,7 @@ class _QuranScreenState extends ConsumerState<QuranScreen> {
                           : surahs
                                 .where(
                                   (s) =>
-                                      s.nameTr.toLowerCase().contains(_query) ||
+                                      trSearchKey(s.nameTr).contains(_query) ||
                                       s.number.toString() == _query,
                                 )
                                 .toList();
@@ -438,6 +436,10 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   bool _highlight = false;
   final _scroll = ScrollController();
 
+  /// Okunan oran (0..1). dispose anında liste artık bağlı olmadığı için
+  /// kaydırma sırasında güncel tutulur.
+  double _readFraction = 0;
+
   // `dispose()` içinde `ref` KULLANILAMAZ: Riverpod, widget unmount edilirken
   // BuildContext'e dayanan `ref`i reddeder (StateError). Eskiden `dispose`
   // servisleri oradan okuyordu; atılan hata `dispose`u YARIDA kesiyordu, yani
@@ -445,11 +447,17 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   // (ekrandan çıkınca tilavet arka planda çalmaya devam ediyordu). Servisleri
   // `ref`in güvenli olduğu initState'te yakala.
   late final StatsService _stats;
+  late final LastReadingNotifier _lastReading;
 
   @override
   void initState() {
     super.initState();
     _stats = ref.read(statsServiceProvider);
+    _lastReading = ref.read(lastReadingProvider.notifier);
+    _scroll.addListener(() {
+      final max = _scroll.position.maxScrollExtent;
+      if (max > 0) _readFraction = (_scroll.offset / max).clamp(0.0, 1.0);
+    });
     _stopwatch.start();
   }
 
@@ -494,6 +502,18 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
 
   @override
   void dispose() {
+    // Ana sayfa "Kaldığın Yerden Devam Et" için konum kaydı.
+    // ponytail: ayet, kaydırma oranından tahmin edilir (ayet yükseklikleri
+    // eşit değil); kesin ayet gerekirse görünür ilk ayeti izle.
+    final f = _readFraction;
+    final reading = LastReading(
+      surah: widget.surah.number,
+      surahName: widget.surah.nameTr,
+      ayah: (f * (widget.surah.ayahCount - 1)).round() + 1,
+      progress: f,
+    );
+    // dispose sırasında provider değiştirmek Riverpod'da yasak → bir sonraki tura.
+    Future.microtask(() => _lastReading.save(reading));
     _scroll.dispose();
     _stopwatch.stop();
     _stats.recordReading(

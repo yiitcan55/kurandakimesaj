@@ -59,6 +59,7 @@ class WidgetSyncService {
     await HomeWidget.saveWidgetData<String>('ayah_meal', ayah.meal);
     await HomeWidget.saveWidgetData<String>(
         'ayah_ref', '${surah?.nameTr ?? 'Sure'}, ${ayah.numberInSurah}');
+    await HomeWidget.saveWidgetData<String>('hijri_date', hijriToday());
     await HomeWidget.updateWidget(
       qualifiedAndroidName: _ayahAndroid,
       iOSName: 'AyahWidget',

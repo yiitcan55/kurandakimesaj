@@ -34,23 +34,19 @@ class _TamamlanmisAyarlarController extends SettingsController {
 }
 
 GoRouter _routerKur() => GoRouter(
-      initialLocation: '/splash',
-      routes: [
-        GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
-        GoRoute(
-          path: '/home',
-          builder: (_, _) => const Placeholder(key: Key('stub_home')),
-        ),
-        GoRoute(
-          path: '/ayah-finder',
-          builder: (_, _) => const Placeholder(key: Key('stub_ayah_finder')),
-        ),
-        GoRoute(
-          path: '/meal-edit',
-          builder: (_, _) => const Placeholder(key: Key('stub_meal_edit')),
-        ),
-      ],
-    );
+  initialLocation: '/splash',
+  routes: [
+    GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+    GoRoute(
+      path: '/home',
+      builder: (_, _) => const Placeholder(key: Key('stub_home')),
+    ),
+    GoRoute(
+      path: '/ayah-finder',
+      builder: (_, _) => const Placeholder(key: Key('stub_ayah_finder')),
+    ),
+  ],
+);
 
 class _RecStore extends MealVideoStore {
   _RecStore(SharedPreferences prefs) : super(prefs: prefs);
@@ -91,9 +87,11 @@ void main() {
       // pumpWidget'tan SONRA ama 2400 ms geçmeden yaz: soğuk başlatmada
       // `getInitialMedia` sonucu tam olarak böyle, `initState` sırasında
       // (splash animasyonu daha bitmeden) provider'a düşer.
-      container
-          .read(sharedAyahInputProvider.notifier)
-          .set((imagePath: '/tmp/a.png', videoPath: null, url: null));
+      container.read(sharedAyahInputProvider.notifier).set((
+        imagePath: '/tmp/a.png',
+        videoPath: null,
+        url: null,
+      ));
 
       await tester.pump(const Duration(milliseconds: 2500));
       await tester.pump();
@@ -150,23 +148,32 @@ void main() {
     expect(find.byKey(Key(stubKey)), findsOneWidget);
   }
 
-  testWidgets('soğuk başlatmada video paylaşımı Meal Düzenle yolunu açar',
-      (tester) => sogukPaylasim(
-          tester,
-          (imagePath: null, videoPath: '/tmp/v.mp4', url: null),
-          'stub_meal_edit'));
+  testWidgets(
+    'soğuk başlatmada video paylaşımı Meal ve Tefsir Bul yolunu açar',
+    (tester) => sogukPaylasim(tester, (
+      imagePath: null,
+      videoPath: '/tmp/v.mp4',
+      url: null,
+    ), 'stub_ayah_finder'),
+  );
 
-  testWidgets('soğuk başlatmada bağlantı paylaşımı Meal Düzenle yolunu açar',
-      (tester) => sogukPaylasim(
-          tester,
-          (imagePath: null, videoPath: null, url: 'https://example.com/v'),
-          'stub_meal_edit'));
+  testWidgets(
+    'soğuk başlatmada bağlantı paylaşımı Meal ve Tefsir Bul yolunu açar',
+    (tester) => sogukPaylasim(tester, (
+      imagePath: null,
+      videoPath: null,
+      url: 'https://example.com/v',
+    ), 'stub_ayah_finder'),
+  );
 
-  testWidgets('soğuk başlatmada görsel paylaşımı Ayet Bul yolunu açar',
-      (tester) => sogukPaylasim(
-          tester,
-          (imagePath: '/tmp/a.png', videoPath: null, url: null),
-          'stub_ayah_finder'));
+  testWidgets(
+    'soğuk başlatmada görsel paylaşımı Meal ve Tefsir Bul yolunu açar (görsel)',
+    (tester) => sogukPaylasim(tester, (
+      imagePath: '/tmp/a.png',
+      videoPath: null,
+      url: null,
+    ), 'stub_ayah_finder'),
+  );
 
   // app.dart _onShared / sweepOrphan bağlantısı: platform kanalları sahte.
   Future<(_RecStore, GoRouter, void Function(String json))> appKur(
@@ -179,13 +186,22 @@ void main() {
     final router = GoRouter(
       initialLocation: initial,
       routes: [
-        GoRoute(path: '/home', builder: (_, _) => const Placeholder(key: Key('stub_home'))),
-        GoRoute(path: '/meal-edit', builder: (_, _) => const Placeholder(key: Key('stub_meal_edit'))),
-        GoRoute(path: '/ayah-finder', builder: (_, _) => const Placeholder()),
+        GoRoute(
+          path: '/home',
+          builder: (_, _) => const Placeholder(key: Key('stub_home')),
+        ),
+        GoRoute(
+          path: '/ayah-finder',
+          builder: (_, _) => const Placeholder(key: Key('stub_ayah_finder')),
+        ),
       ],
     );
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(const MethodChannel('home_widget'), (_) async => null);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('home_widget'),
+      (_) async => null,
+    );
     messenger.setMockStreamHandler(
       const EventChannel('home_widget/updates'),
       MockStreamHandler.inline(onListen: (_, _) {}),
@@ -197,17 +213,25 @@ void main() {
     MockStreamHandlerEventSink? sink;
     messenger.setMockStreamHandler(
       const EventChannel('receive_sharing_intent/events-media'),
-      MockStreamHandler.inline(onListen: (_, s) {
+      MockStreamHandler.inline(
+        onListen: (_, s) {
           sink = s;
-        },),
+        },
+      ),
     );
     addTearDown(() {
-      messenger.setMockMethodCallHandler(const MethodChannel('home_widget'), null);
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('home_widget'),
+        null,
+      );
       messenger.setMockMethodCallHandler(
         const MethodChannel('receive_sharing_intent/messages'),
         null,
       );
-      messenger.setMockStreamHandler(const EventChannel('home_widget/updates'), null);
+      messenger.setMockStreamHandler(
+        const EventChannel('home_widget/updates'),
+        null,
+      );
       messenger.setMockStreamHandler(
         const EventChannel('receive_sharing_intent/events-media'),
         null,
@@ -233,44 +257,48 @@ void main() {
     {'path': path, 'type': 'video'},
   ]);
 
-  testWidgets('soğuk başlatmada sweepOrphan paylaşılan ilk yolu except olarak alır', (
-    tester,
-  ) async {
-    final (store, _, _) = await appKur(
-      tester,
-      initial: '/home',
-      initialJson: video('/tmp/paylasilan.mp4'),
-    );
-    expect(store.swept, isTrue);
-    expect(store.except, '/tmp/paylasilan.mp4');
-  });
+  testWidgets(
+    'soğuk başlatmada sweepOrphan paylaşılan ilk yolu except olarak alır',
+    (tester) async {
+      final (store, _, _) = await appKur(
+        tester,
+        initial: '/home',
+        initialJson: video('/tmp/paylasilan.mp4'),
+      );
+      expect(store.swept, isTrue);
+      expect(store.except, '/tmp/paylasilan.mp4');
+    },
+  );
 
-  testWidgets('zaten Meal Düzenle açıkken yeni video paylaşımı ikinci ekran yığmaz', (
-    tester,
-  ) async {
-    final (_, router, emit) = await appKur(tester, initial: '/meal-edit');
-    emit(video('/tmp/ikinci.mp4'));
-    await tester.pump();
-    await tester.pump();
-    expect(router.canPop(), isFalse);
-    expect(find.byKey(const Key('stub_meal_edit')), findsOneWidget);
-  });
+  testWidgets(
+    'zaten Meal ve Tefsir Bul açıkken yeni video paylaşımı ikinci ekran yığmaz',
+    (tester) async {
+      final (_, router, emit) = await appKur(tester, initial: '/ayah-finder');
+      emit(video('/tmp/ikinci.mp4'));
+      await tester.pump();
+      await tester.pump();
+      expect(router.canPop(), isFalse);
+      expect(find.byKey(const Key('stub_ayah_finder')), findsOneWidget);
+    },
+  );
 
-  testWidgets('başka ekrandayken video paylaşımı Meal Düzenle rotasını push eder', (
-    tester,
-  ) async {
-    final (_, router, emit) = await appKur(tester, initial: '/home');
-    emit(video('/tmp/ikinci.mp4'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(router.canPop(), isTrue);
-    expect(find.byKey(const Key('stub_meal_edit')), findsOneWidget);
-  });
+  testWidgets(
+    'başka ekrandayken video paylaşımı Meal ve Tefsir Bul rotasını push eder',
+    (tester) async {
+      final (_, router, emit) = await appKur(tester, initial: '/home');
+      emit(video('/tmp/ikinci.mp4'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(router.canPop(), isTrue);
+      expect(find.byKey(const Key('stub_ayah_finder')), findsOneWidget);
+    },
+  );
 
-  test('katalogda /meal-edit var ve rotalar tekil', () {
+  test('katalogda /ayah-finder var, /meal-edit yok ve rotalar tekil', () {
     final routes = kFeatures.map((f) => f.route).toList();
-    expect(routes, contains('/meal-edit'));
+    expect(routes, contains('/ayah-finder'));
+    expect(routes, isNot(contains('/meal-edit')));
     expect(routes.toSet().length, routes.length);
   });
 }

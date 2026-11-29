@@ -31,7 +31,10 @@ class _Disclaimer extends StatelessWidget {
           Icon(PhosphorIconsRegular.info, color: AppColors.warning, size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: AppTypography.body(size: 12.5, color: AppColors.cream2)),
+            child: Text(
+              text,
+              style: AppTypography.body(size: 12.5, color: AppColors.cream2),
+            ),
           ),
         ],
       ),
@@ -72,9 +75,11 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
   void initState() {
     super.initState();
     _goldPrice = TextEditingController(
-        text: GoldPriceService.defaultGoldPrice.toStringAsFixed(0));
+      text: GoldPriceService.defaultGoldPrice.toStringAsFixed(0),
+    );
     _silverPrice = TextEditingController(
-        text: GoldPriceService.defaultSilverPrice.toStringAsFixed(0));
+      text: GoldPriceService.defaultSilverPrice.toStringAsFixed(0),
+    );
   }
 
   @override
@@ -142,7 +147,8 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
   Widget build(BuildContext context) {
     final goldPrice = _v(_goldPrice);
     final silverPrice = _v(_silverPrice);
-    final total = _v(_cash) +
+    final total =
+        _v(_cash) +
         _v(_goldG) * goldPrice +
         _v(_silverG) * silverPrice +
         _v(_receivables) -
@@ -171,7 +177,9 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          aboveNisab ? 'ÖDENECEK ZEKÂT (%2,5)' : 'NİSAB ALTINDA',
+                          aboveNisab
+                              ? 'ÖDENECEK ZEKÂT (%2,5)'
+                              : 'NİSAB ALTINDA',
                           style: AppTypography.eyebrow(),
                         ),
                         const SizedBox(height: 8),
@@ -180,7 +188,10 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             '${fmt(zakat)} ₺',
-                            style: AppTypography.display(size: 34, color: AppColors.goldInk),
+                            style: AppTypography.display(
+                              size: 34,
+                              color: AppColors.goldInk,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -188,8 +199,11 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                           aboveNisab
                               ? 'Toplam zekâta tabi mal: ${fmt(total)} ₺'
                               : 'Nisab eşiği: ${fmt(nisab)} ₺ (${_nisabLabel(goldPrice, silverPrice)}). '
-                                  'Malınız bu eşiğin altında.',
-                          style: AppTypography.body(size: 13, color: AppColors.cream2),
+                                    'Malınız bu eşiğin altında.',
+                          style: AppTypography.body(
+                            size: 13,
+                            color: AppColors.cream2,
+                          ),
                         ),
                       ],
                     ),
@@ -197,7 +211,10 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   const SizedBox(height: 18),
 
                   // ── Mezhep seçimi ─────────────────────────────────────────
-                  const SectionLabel(title: 'Mezhep / Nisab Hesabı', eyebrow: 'Fıkıh'),
+                  const SectionLabel(
+                    title: 'Mezhep / Nisab Hesabı',
+                    eyebrow: 'Fıkıh',
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -223,7 +240,10 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   const SizedBox(height: 18),
 
                   // ── Varlıklar ─────────────────────────────────────────────
-                  const SectionLabel(title: 'Zekâta Tabi Varlıklar', eyebrow: 'Mal'),
+                  const SectionLabel(
+                    title: 'Zekâta Tabi Varlıklar',
+                    eyebrow: 'Mal',
+                  ),
                   const SizedBox(height: 10),
                   _field('Nakit / banka (₺)', _cash),
                   _field('Altın (gram)', _goldG),
@@ -233,17 +253,31 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
                   const SizedBox(height: 8),
 
                   // ── Fiyatlar ──────────────────────────────────────────────
-                  const SectionLabel(title: 'Güncel Fiyatlar', eyebrow: 'Gram · TL'),
+                  const SectionLabel(
+                    title: 'Güncel Fiyatlar',
+                    eyebrow: 'Gram · TL',
+                  ),
                   const SizedBox(height: 6),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
                       'Fiyatları güncelleyin — son girdiğiniz değer 24 saat boyunca hatırlanır.',
-                      style: AppTypography.body(size: 12, color: AppColors.muted),
+                      style: AppTypography.body(
+                        size: 12,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ),
-                  _priceField('Altın gram fiyatı (₺)', _goldPrice, isGold: true),
-                  _priceField('Gümüş gram fiyatı (₺)', _silverPrice, isGold: false),
+                  _priceField(
+                    'Altın gram fiyatı (₺)',
+                    _goldPrice,
+                    isGold: true,
+                  ),
+                  _priceField(
+                    'Gümüş gram fiyatı (₺)',
+                    _silverPrice,
+                    isGold: false,
+                  ),
                   const SizedBox(height: 16),
 
                   // ── Uyarı ─────────────────────────────────────────────────
@@ -266,20 +300,28 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
       child: TextField(
         controller: c,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        ],
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(labelText: label),
       ),
     );
   }
 
-  Widget _priceField(String label, TextEditingController c, {required bool isGold}) {
+  Widget _priceField(
+    String label,
+    TextEditingController c, {
+    required bool isGold,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: c,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        ],
         onChanged: (_) {
           setState(() {});
           final val = double.tryParse(c.text.replaceAll(',', '.'));
@@ -362,7 +404,9 @@ class MosqueScreen extends ConsumerWidget {
     final lat = loc?.lat ?? LocationService.defaultLat;
     final lng = loc?.lng ?? LocationService.defaultLng;
     final geo = Uri.parse('geo:$lat,$lng?q=cami');
-    final web = Uri.parse('https://www.google.com/maps/search/cami/@$lat,$lng,15z');
+    final web = Uri.parse(
+      'https://www.google.com/maps/search/cami/@$lat,$lng,15z',
+    );
     if (await canLaunchUrl(geo)) {
       await launchUrl(geo, mode: LaunchMode.externalApplication);
     } else {
@@ -386,12 +430,23 @@ class MosqueScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const IconTile(icon: PhosphorIconsRegular.mosque, size: 44),
+                        const IconTile(
+                          icon: PhosphorIconsRegular.mosque,
+                          size: 44,
+                        ),
                         const SizedBox(height: 12),
-                        Text('Yakındaki Camiler', style: AppTypography.display(size: 24)),
+                        Text(
+                          'Yakındaki Camiler',
+                          style: AppTypography.display(size: 24),
+                        ),
                         const SizedBox(height: 6),
-                        Text('Konumuna göre en yakın camileri haritada gör ve yol tarifi al.',
-                            style: AppTypography.body(size: 13, color: AppColors.cream2)),
+                        Text(
+                          'Konumuna göre en yakın camileri haritada gör ve yol tarifi al.',
+                          style: AppTypography.body(
+                            size: 13,
+                            color: AppColors.cream2,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
                           onPressed: () => _openMaps(ref),
@@ -404,7 +459,10 @@ class MosqueScreen extends ConsumerWidget {
                   const SizedBox(height: 18),
                   Text(
                     'Cami listesi cihazınızın harita uygulamasında açılır.',
-                    style: AppTypography.body(size: 12.5, color: AppColors.muted),
+                    style: AppTypography.body(
+                      size: 12.5,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ],
               ),
@@ -426,7 +484,11 @@ class _Campaign {
 }
 
 const _kCampaigns = [
-  _Campaign('Yetim Sponsorluğu', 'Türkiye Diyanet Vakfı', 'https://bagis.diyanet.gov.tr'),
+  _Campaign(
+    'Yetim Sponsorluğu',
+    'Türkiye Diyanet Vakfı',
+    'https://bagis.diyanet.gov.tr',
+  ),
   _Campaign('Su Kuyusu', 'TDV', 'https://bagis.diyanet.gov.tr'),
   _Campaign('Acil Yardım Fonu', 'Kızılay', 'https://www.kizilay.org.tr/Bagis'),
   _Campaign('İftar / Gıda Kolisi', 'TDV', 'https://bagis.diyanet.gov.tr'),
@@ -450,11 +512,19 @@ class DonateScreen extends ConsumerWidget {
                   AppCard(
                     child: Row(
                       children: [
-                        Icon(PhosphorIconsRegular.bellRinging, color: AppColors.goldInk),
+                        Icon(
+                          PhosphorIconsRegular.bellRinging,
+                          color: AppColors.goldInk,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text('Günlük sadaka hatırlatıcısı',
-                              style: AppTypography.body(size: 15, color: AppColors.cream)),
+                          child: Text(
+                            'Günlük sadaka hatırlatıcısı',
+                            style: AppTypography.body(
+                              size: 15,
+                              color: AppColors.cream,
+                            ),
+                          ),
                         ),
                         OutlinedButton(
                           onPressed: () async {
@@ -463,9 +533,18 @@ class DonateScreen extends ConsumerWidget {
                             await n.init();
                             await n.requestPermission();
                             await n.scheduleDaily(
-                                500, 'Sadaka zamanı', 'Bugün küçük bir iyilik yapmaya ne dersin?', 12, 0);
+                              500,
+                              'Sadaka zamanı',
+                              'Bugün küçük bir iyilik yapmaya ne dersin?',
+                              12,
+                              0,
+                            );
                             messenger.showSnackBar(
-                              const SnackBar(content: Text('Her gün 12:00\'de hatırlatılacak.')),
+                              const SnackBar(
+                                content: Text(
+                                  'Her gün 12:00\'de hatırlatılacak.',
+                                ),
+                              ),
                             );
                           },
                           child: const Text('Kur'),
@@ -474,13 +553,19 @@ class DonateScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const SectionLabel(title: 'Güvenilir Kampanyalar', eyebrow: 'Hayır'),
+                  const SectionLabel(
+                    title: 'Güvenilir Kampanyalar',
+                    eyebrow: 'Hayır',
+                  ),
                   const SizedBox(height: 12),
                   for (final c in _kCampaigns)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: AppCard(
-                        onTap: () => launchUrl(Uri.parse(c.url), mode: LaunchMode.externalApplication),
+                        onTap: () => launchUrl(
+                          Uri.parse(c.url),
+                          mode: LaunchMode.externalApplication,
+                        ),
                         child: Row(
                           children: [
                             Container(
@@ -490,21 +575,39 @@ class DonateScreen extends ConsumerWidget {
                                 color: AppColors.goldFaint,
                                 borderRadius: AppRadii.smAll,
                               ),
-                              child: Icon(PhosphorIconsFill.heart, color: AppColors.goldInk),
+                              child: Icon(
+                                PhosphorIconsFill.heart,
+                                color: AppColors.goldInk,
+                              ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(c.title,
-                                      style: AppTypography.body(
-                                          size: 16, weight: FontWeight.w600, color: AppColors.cream)),
-                                  Text(c.org, style: AppTypography.body(size: 12.5, color: AppColors.muted)),
+                                  Text(
+                                    c.title,
+                                    style: AppTypography.body(
+                                      size: 16,
+                                      weight: FontWeight.w600,
+                                      color: AppColors.cream,
+                                    ),
+                                  ),
+                                  Text(
+                                    c.org,
+                                    style: AppTypography.body(
+                                      size: 12.5,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                            Icon(PhosphorIconsRegular.arrowSquareOut, color: AppColors.goldInk, size: 18),
+                            Icon(
+                              PhosphorIconsRegular.arrowSquareOut,
+                              color: AppColors.goldInk,
+                              size: 18,
+                            ),
                           ],
                         ),
                       ),
@@ -554,7 +657,10 @@ class _DreamScreenState extends ConsumerState<DreamScreen> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   hintText: 'Sembol ara (su, yılan, ev…)',
-                  prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, color: AppColors.goldInk),
+                  prefixIcon: Icon(
+                    PhosphorIconsRegular.magnifyingGlass,
+                    color: AppColors.goldInk,
+                  ),
                 ),
               ),
             ),
@@ -568,7 +674,10 @@ class _DreamScreenState extends ConsumerState<DreamScreen> {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (symbols) {
                   if (symbols.isEmpty) {
                     return const EmptyState(
@@ -588,22 +697,42 @@ class _DreamScreenState extends ConsumerState<DreamScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Icon(PhosphorIconsRegular.moonStars, color: AppColors.goldInk, size: 20),
+                                    Icon(
+                                      PhosphorIconsRegular.moonStars,
+                                      color: AppColors.goldInk,
+                                      size: 20,
+                                    ),
                                     const SizedBox(width: 10),
                                     Expanded(
-                                      child: Text(s.term,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.body(
-                                              size: 16, weight: FontWeight.w700, color: AppColors.cream)),
+                                      child: Text(
+                                        s.term,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.body(
+                                          size: 16,
+                                          weight: FontWeight.w700,
+                                          color: AppColors.cream,
+                                        ),
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Text(s.category,
-                                        style: AppTypography.body(size: 12, color: AppColors.goldInk)),
+                                    Text(
+                                      s.category,
+                                      style: AppTypography.body(
+                                        size: 12,
+                                        color: AppColors.goldInk,
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                Text(s.meaning, style: AppTypography.body(size: 14.5, color: AppColors.cream2)),
+                                Text(
+                                  s.meaning,
+                                  style: AppTypography.body(
+                                    size: 14.5,
+                                    color: AppColors.cream2,
+                                  ),
+                                ),
                               ],
                             ),
                           ),

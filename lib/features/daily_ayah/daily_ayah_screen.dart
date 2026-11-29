@@ -12,7 +12,9 @@ import '../../ui/core/ayah_note.dart';
 import '../../ui/core/widgets.dart';
 
 /// Günün ayeti + onun suresi (deterministik — her gün aynı).
-final dailyAyahProvider = FutureProvider.autoDispose<(Ayah, Surah?)?>((ref) async {
+final dailyAyahProvider = FutureProvider.autoDispose<(Ayah, Surah?)?>((
+  ref,
+) async {
   final repo = ref.read(contentRepositoryProvider);
   final a = await repo.ayahOfDay(DateTime.now());
   if (a == null) return null;
@@ -22,10 +24,26 @@ final dailyAyahProvider = FutureProvider.autoDispose<(Ayah, Surah?)?>((ref) asyn
 
 /// (metin, kaynak, sıhhat) — paylaşıma hazır hadisler.
 const List<(String, String, String)> _kHadiths = [
-  ('Ameller niyetlere göredir. Herkese ancak niyet ettiği şey vardır.', 'Buhârî, Bed\'ü\'l-vahy 1', 'Sahih'),
-  ('Müslüman, dilinden ve elinden müslümanların güvende olduğu kimsedir.', 'Buhârî, Îmân 4', 'Sahih'),
-  ('Sizin en hayırlınız, Kur\'an\'ı öğrenen ve öğretendir.', 'Buhârî, Fezâilü\'l-Kur\'ân 21', 'Sahih'),
-  ('Kolaylaştırın, zorlaştırmayın; müjdeleyin, nefret ettirmeyin.', 'Buhârî, İlim 11', 'Sahih'),
+  (
+    'Ameller niyetlere göredir. Herkese ancak niyet ettiği şey vardır.',
+    'Buhârî, Bed\'ü\'l-vahy 1',
+    'Sahih',
+  ),
+  (
+    'Müslüman, dilinden ve elinden müslümanların güvende olduğu kimsedir.',
+    'Buhârî, Îmân 4',
+    'Sahih',
+  ),
+  (
+    'Sizin en hayırlınız, Kur\'an\'ı öğrenen ve öğretendir.',
+    'Buhârî, Fezâilü\'l-Kur\'ân 21',
+    'Sahih',
+  ),
+  (
+    'Kolaylaştırın, zorlaştırmayın; müjdeleyin, nefret ettirmeyin.',
+    'Buhârî, İlim 11',
+    'Sahih',
+  ),
 ];
 
 class DailyAyahScreen extends ConsumerWidget {
@@ -45,7 +63,10 @@ class DailyAyahScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (data) {
                   if (data == null) {
                     return const EmptyState(
@@ -54,104 +75,164 @@ class DailyAyahScreen extends ConsumerWidget {
                     );
                   }
                   final (ayah, surah) = data;
-                  final ref0 = '${surah?.nameTr ?? 'Sure'}, ${ayah.numberInSurah}';
-                  final shareText = '${ayah.meal}\n($ref0)\n\nKur\'an\'da ki Mesaj';
+                  final ref0 =
+                      '${surah?.nameTr ?? 'Sure'}, ${ayah.numberInSurah}';
+                  final shareText =
+                      '${ayah.meal}\n($ref0)\n\nKur\'an\'da ki Mesaj';
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     children: [
                       HeroCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('GÜNÜN AYETİ', style: AppTypography.eyebrow()),
-                            const SizedBox(height: 14),
-                            Directionality(
-                              textDirection: TextDirection.rtl,
-                              child: Text(ayah.arabic,
-                                  textAlign: TextAlign.right, style: arabicStyle(size: 26)),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(ayah.meal,
-                                style: AppTypography.body(size: 16, color: AppColors.cream)),
-                            AyahNote.fromReference(ref0,
-                                fg: AppColors.cream, ink: AppColors.goldInk),
-                            const SizedBox(height: 8),
-                            Consumer(
-                              builder: (context, ref, _) {
-                                final tts = ref.watch(ttsServiceProvider);
-                                return IconButton(
-                                  icon: Icon(
-                                    tts.isSpeaking
-                                        ? PhosphorIconsRegular.stopCircle
-                                        : PhosphorIconsRegular.speakerHigh,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'GÜNÜN AYETİ',
+                                  style: AppTypography.eyebrow(),
+                                ),
+                                const SizedBox(height: 14),
+                                Directionality(
+                                  textDirection: TextDirection.rtl,
+                                  child: Text(
+                                    ayah.arabic,
+                                    textAlign: TextAlign.right,
+                                    style: arabicStyle(size: 26),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  ayah.meal,
+                                  style: AppTypography.body(
+                                    size: 16,
+                                    color: AppColors.cream,
+                                  ),
+                                ),
+                                AyahNote.fromReference(
+                                  ref0,
+                                  fg: AppColors.cream,
+                                  ink: AppColors.goldInk,
+                                ),
+                                const SizedBox(height: 8),
+                                Consumer(
+                                  builder: (context, ref, _) {
+                                    final tts = ref.watch(ttsServiceProvider);
+                                    return IconButton(
+                                      icon: Icon(
+                                        tts.isSpeaking
+                                            ? PhosphorIconsRegular.stopCircle
+                                            : PhosphorIconsRegular.speakerHigh,
+                                        color: AppColors.goldInk,
+                                      ),
+                                      tooltip: tts.isSpeaking
+                                          ? 'Durdur'
+                                          : 'Sesli Dinle',
+                                      onPressed: () {
+                                        if (tts.isSpeaking) {
+                                          tts.stop();
+                                        } else {
+                                          tts.speak(ayah.meal);
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  ref0,
+                                  style: AppTypography.body(
+                                    size: 13,
                                     color: AppColors.goldInk,
                                   ),
-                                  tooltip: tts.isSpeaking ? 'Durdur' : 'Sesli Dinle',
-                                  onPressed: () {
-                                    if (tts.isSpeaking) {
-                                      tts.stop();
-                                    } else {
-                                      tts.speak(ayah.meal);
-                                    }
-                                  },
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 2),
-                            Text(ref0, style: AppTypography.body(size: 13, color: AppColors.goldInk)),
-                            const SizedBox(height: 12),
-                            AyetActionBar(
-                              onUnderstand: () => _showTafsir(context, ref, ayah, ref0),
-                              onReflect: () => showReflectionSheet(
-                                context,
-                                reference: ref0,
-                                onSave: (note) async {
-                                  await ref.read(collectionsRepositoryProvider).add(
-                                        reference: ref0,
-                                        arabic: ayah.arabic,
-                                        meal: ayah.meal,
-                                        note: note.isEmpty ? null : note,
+                                ),
+                                const SizedBox(height: 12),
+                                AyetActionBar(
+                                  onUnderstand: () =>
+                                      _showTafsir(context, ref, ayah, ref0),
+                                  onReflect: () => showReflectionSheet(
+                                    context,
+                                    reference: ref0,
+                                    onSave: (note) async {
+                                      await ref
+                                          .read(collectionsRepositoryProvider)
+                                          .add(
+                                            reference: ref0,
+                                            arabic: ayah.arabic,
+                                            meal: ayah.meal,
+                                            note: note.isEmpty ? null : note,
+                                          );
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            note.isEmpty
+                                                ? 'Koleksiyona kaydedildi.'
+                                                : 'Düşüncen kaydedildi.',
+                                          ),
+                                        ),
                                       );
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                    content: Text(note.isEmpty
-                                        ? 'Koleksiyona kaydedildi.'
-                                        : 'Düşüncen kaydedildi.'),
-                                  ));
-                                },
-                              ),
-                              onShare: () => ref
-                                  .read(shareServiceProvider)
-                                  .shareText(shareText, subject: 'Günün Ayeti'),
+                                    },
+                                  ),
+                                  onShare: () => ref
+                                      .read(shareServiceProvider)
+                                      .shareText(
+                                        shareText,
+                                        subject: 'Günün Ayeti',
+                                      ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ).animate().fadeIn(duration: AppDurations.normal).slideY(begin: 0.1),
+                          )
+                          .animate()
+                          .fadeIn(duration: AppDurations.normal)
+                          .slideY(begin: 0.1),
                       const SizedBox(height: 24),
-                      const SectionLabel(title: 'Günün Hadisi', eyebrow: 'Sünnet'),
+                      const SectionLabel(
+                        title: 'Günün Hadisi',
+                        eyebrow: 'Sünnet',
+                      ),
                       const SizedBox(height: 12),
                       AppCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('"${hadith.$1}"',
-                                style: AppTypography.body(size: 16, color: AppColors.cream)),
+                            Text(
+                              '"${hadith.$1}"',
+                              style: AppTypography.body(
+                                size: 16,
+                                color: AppColors.cream,
+                              ),
+                            ),
                             const SizedBox(height: 12),
                             Row(
                               children: [
                                 Expanded(
-                                  child: Text(hadith.$2,
-                                      style: AppTypography.body(size: 13, color: AppColors.muted)),
+                                  child: Text(
+                                    hadith.$2,
+                                    style: AppTypography.body(
+                                      size: 13,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: AppColors.goldFaint,
                                     borderRadius: BorderRadius.circular(999),
                                   ),
-                                  child: Text(hadith.$3,
-                                      style: AppTypography.body(
-                                          size: 12, weight: FontWeight.w700, color: AppColors.goldInk)),
+                                  child: Text(
+                                    hadith.$3,
+                                    style: AppTypography.body(
+                                      size: 12,
+                                      weight: FontWeight.w700,
+                                      color: AppColors.goldInk,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -171,7 +252,12 @@ class DailyAyahScreen extends ConsumerWidget {
 
   /// "Anla" — kısa açıklama ve/veya Muhtasar tefsir varsa alttan sheet'te
   /// gösterir, yoksa kısa bilgi verir.
-  Future<void> _showTafsir(BuildContext context, WidgetRef ref, Ayah ayah, String ref0) async {
+  Future<void> _showTafsir(
+    BuildContext context,
+    WidgetRef ref,
+    Ayah ayah,
+    String ref0,
+  ) async {
     Tafsir? muhtasar;
     try {
       muhtasar = await ref.read(tafsirProvider.future);
@@ -200,20 +286,39 @@ class DailyAyahScreen extends ConsumerWidget {
             children: [
               Text('ANLA · AÇIKLAMA', style: AppTypography.eyebrow()),
               const SizedBox(height: 8),
-              Text(ref0, style: AppTypography.body(size: 13, color: AppColors.goldInk)),
+              Text(
+                ref0,
+                style: AppTypography.body(size: 13, color: AppColors.goldInk),
+              ),
               const SizedBox(height: 12),
-              if (hasNote) Text(t, style: AppTypography.body(size: 15, color: AppColors.cream)),
+              if (hasNote)
+                Text(
+                  t,
+                  style: AppTypography.body(size: 15, color: AppColors.cream),
+                ),
               if (m != null) ...[
                 if (hasNote) const SizedBox(height: 16),
-                Text('Tefsir',
-                    style: AppTypography.body(
-                        size: 14, weight: FontWeight.w700, color: AppColors.goldInk)),
+                Text(
+                  'Tefsir',
+                  style: AppTypography.body(
+                    size: 14,
+                    weight: FontWeight.w700,
+                    color: AppColors.goldInk,
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text(m, style: AppTypography.body(size: 15, color: AppColors.cream)),
+                Text(
+                  m,
+                  style: AppTypography.body(size: 15, color: AppColors.cream),
+                ),
                 const SizedBox(height: 6),
-                Text(muhtasar!.sourceLine,
-                    style: AppTypography.body(
-                        size: 12, color: AppColors.cream.withValues(alpha: 0.75))),
+                Text(
+                  muhtasar!.sourceLine,
+                  style: AppTypography.body(
+                    size: 12,
+                    color: AppColors.cream.withValues(alpha: 0.75),
+                  ),
+                ),
               ],
             ],
           ),

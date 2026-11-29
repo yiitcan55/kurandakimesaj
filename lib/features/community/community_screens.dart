@@ -1,15 +1,28 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../data/ayah_audio.dart';
+import '../../domain/studio_card.dart';
+import '../../domain/studio_layers.dart';
+import '../studio/layer_stack.dart';
+import 'reel_ayah_layers.dart';
+import 'reel_tags.dart';
+import 'reel_upload_queue.dart';
 import '../../ui/core/app_icons.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../data/ads.dart';
+import '../../data/explore.dart'
+    show ReelViewTracker, reelViewTrackerProvider, kMinReelTags;
 import '../../data/backend_repositories.dart';
 import '../../data/local/app_database.dart';
 import '../../data/repositories.dart';
@@ -20,6 +33,7 @@ import '../../ui/core/widgets.dart';
 import '../meal_edit/meal_subtitle_overlay.dart';
 import '../quran/quran_screens.dart';
 import '../studio/studio_screens.dart';
+import '../../domain/turkish_text.dart';
 
 enum _ModerationAction { report, block, delete }
 
@@ -134,7 +148,10 @@ class _ModerationMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<_ModerationAction>(
       tooltip: 'İçerik seçenekleri',
-      icon: Icon(PhosphorIconsRegular.dotsThreeVertical, color: AppColors.muted),
+      icon: Icon(
+        PhosphorIconsRegular.dotsThreeVertical,
+        color: AppColors.muted,
+      ),
       onSelected: (action) {
         switch (action) {
           case _ModerationAction.report:
@@ -178,10 +195,11 @@ class _ModerationMenuButton extends StatelessWidget {
   }
 }
 
-/// Reels ses durumu — Instagram gibi sessiz başlar; tüm reels'e uygulanır.
+/// Reels ses durumu — sesli başlar; kullanıcı videoyu duraklatıp play
+/// ikonunun üstündeki ses tuşuyla kapatabilir. Tüm reels'e uygulanır.
 class ReelsMutedNotifier extends Notifier<bool> {
   @override
-  bool build() => true; // varsayılan: sessiz
+  bool build() => false; // varsayılan: sesli
   void toggle() => state = !state;
 }
 
@@ -330,6 +348,8 @@ class _Reel {
     this.authorName,
     this.authorId,
     this.authorInitial,
+    this.authorAvatarUrl,
+    this.authorUsername,
     this.likeCount,
     this.commentCount,
     this.liked = false,
@@ -338,10 +358,49 @@ class _Reel {
     this.isPending = false,
     this.mealCues = const [],
     this.mealCueStyle = MealCueStyle.standard,
+    this.recitation = false,
+    this.mealOverlay = false,
+    this.cardStyle,
+    this.layers = const [],
+    this.durationSec,
+    this.audioStartSec = 0,
+    this.bgFx = LayerFx.none,
+    this.tags = const [],
+    this.square = false,
+    this.videoAudio = false,
   });
+
+  /// Kare (1:1) Video Edit gönderisi: arka plan ve katmanlar ortalanmış kare
+  /// kutuda çizilir (stüdyonun 360×360 tuvali).
+  final bool square;
+
+  /// Arka plan videosunun sesi müzik/tilavetle birlikte çalar.
+  final bool videoAudio;
+
+  /// Video arka planın efekti (stüdyodaki ile aynı çizici: [FxBackground]).
+  final LayerFx bgFx;
+
+  /// Keşfet etiketleri (slug); küratörlükte boş.
+  final List<String> tags;
+
+  /// Müzik bu saniyeden başlar (Video Edit ses kesme).
+  final double audioStartSec;
+
+  /// Video Edit katmanları — oynatıcı zamanına göre çizilir.
+  final List<StudioLayer> layers;
+
+  /// Gönderi süresi (sn); durağan reel'de katman saati bununla döner.
+  final double? durationSec;
 
   final String id;
   final bool isCuration;
+
+  /// Video Edit: Alafasy tilaveti `mealCues` sırasıyla çalar.
+  final bool recitation;
+
+  /// Okunan ayetin meali kart stiliyle üstte çizilir.
+  final bool mealOverlay;
+  final CardStyle? cardStyle;
   final String arabic;
   final String meal;
 
@@ -362,6 +421,8 @@ class _Reel {
   final String? authorName; // bulut
   final String? authorId; // bulut
   final String? authorInitial; // bulut
+  final String? authorAvatarUrl; // bulut; null → baş harf
+  final String? authorUsername; // bulut; null → görünen isim
   final int? likeCount; // bulut: gerçek sayı; küratörlükte null
   final int? commentCount; // bulut: gerçek sayı; küratörlükte null
   final bool liked;
@@ -380,14 +441,30 @@ class _Reel {
   final MealCueStyle mealCueStyle;
 
   /// Şablon kimliğinden kTemplates gradyanını çöz (yoksa ilk şablon).
-  static VideoTemplate templateFor(String? id) =>
-      kTemplates.firstWhere((t) => t.id == id, orElse: () => kTemplates.first);
+  /// `solid:AARRGGBB` (Video Edit düz renk arka planı) da çözülür.
+  static VideoTemplate templateFor(String? id) {
+    if (id != null && id.startsWith('solid:')) {
+      final v = int.tryParse(id.substring(6), radix: 16);
+      if (v != null) {
+        return VideoTemplate(id, 'Düz renk', [Color(v), Color(v)], '');
+      }
+    }
+    return kTemplates.firstWhere(
+      (t) => t.id == id,
+      orElse: () => kTemplates.first,
+    );
+  }
 }
 
 /// Reels sekmesi — tam ekran dikey PageView. Oturum açıksa bulut (kind='video'),
 /// değilse küratörlük ayetlerinden kompozisyon reels üretilir (sekme boş kalmaz).
 class _ReelsView extends ConsumerStatefulWidget {
-  const _ReelsView();
+  const _ReelsView({this.posts, this.initialPage = 0});
+
+  /// Verilirse akış yerine bu gönderiler oynatılır (profil ızgarası,
+  /// Kaydedilenler) ve [initialPage]'den başlanır.
+  final List<FeedPost>? posts;
+  final int initialPage;
 
   @override
   ConsumerState<_ReelsView> createState() => _ReelsViewState();
@@ -399,8 +476,37 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
   // Optimistik beğeni override'ı: post id → son niyet edilen durum.
   final _optimistic = <String, bool>{};
 
+  /// Akışın ilk sırası (Keşfet). Beğeni/yorum sonrası yeniden çekimde liste
+  /// yeniden sıralanırsa sayfa kullanıcının altından kayardı → sıra bu görünüm
+  /// boyunca korunur, yeni gönderiler sona eklenir. Yeni sıralama: sonraki açılış.
+  List<String>? _order;
+
+  List<FeedPost> _stableOrder(List<FeedPost> posts) {
+    final order = _order;
+    if (order == null) {
+      _order = [for (final p in posts) p.id];
+      return posts;
+    }
+    final rank = {for (var i = 0; i < order.length; i++) order[i]: i};
+    final known = [
+      for (final p in posts)
+        if (rank.containsKey(p.id)) p,
+    ]..sort((a, b) => rank[a.id]!.compareTo(rank[b.id]!));
+    final fresh = [
+      for (final p in posts)
+        if (!rank.containsKey(p.id)) p,
+    ];
+    final out = [...known, ...fresh];
+    _order = [for (final p in out) p.id];
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final fixed = widget.posts;
+    if (fixed != null) {
+      return fixed.isEmpty ? const _ReelsEmpty() : _cloudPager(fixed);
+    }
     if (ref.watch(isSignedInProvider)) {
       final async = ref.watch(cloudReelsProvider);
       return async.when(
@@ -409,66 +515,87 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
             EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
         data: (posts) {
           if (posts.isEmpty) return const _ReelsEmpty();
-          final myId = ref
-              .read(supabaseGatewayProvider)
-              .client
-              ?.auth
-              .currentUser
-              ?.id;
-          final reels = posts
-              .map((p) {
-                // Sunucu gerçeği optimistik niyetle uzlaştıysa override'ı bırak.
-                if (_optimistic[p.id] == p.likedByMe) _optimistic.remove(p.id);
-                return _Reel(
-                  id: p.id,
-                  isCuration: false,
-                  arabic: p.arabic,
-                  meal: p.meal,
-                  caption: p.caption,
-                  reference: p.reference,
-                  topic: p.topic,
-                  template: _Reel.templateFor(p.templateId),
-                  videoUrl: p.videoUrl,
-                  thumbnailUrl: p.thumbnailUrl,
-                  audioUrl: p.audioUrl,
-                  authorName: p.authorName,
-                  authorId: p.authorId,
-                  authorInitial: p.authorName.isNotEmpty
-                      ? p.authorName.characters.first
-                      : '?',
-                  likeCount: p.likeCount,
-                  commentCount: p.commentCount,
-                  liked: _optimistic[p.id] ?? p.likedByMe,
-                  canModerate: p.authorId != myId,
-                  isOwn: myId != null && p.authorId == myId,
-                  isPending: p.isPending,
-                  mealCues: p.mealCues,
-                  mealCueStyle: p.mealCueStyle,
-                );
-              })
-              .toList(growable: false);
-          return _ReelsPager(
-            reels: reels,
-            onLike: (reel) => _toggleLike(reel.id, reel.liked),
-            onComment: (reel) => _openComments(reel),
-            onReport: (reel) => _reportContent(
-              context,
-              ref,
-              targetId: reel.id,
-              isComment: false,
-            ),
-            onBlock: (reel) {
-              if (reel.authorId != null && reel.authorId != myId) {
-                _blockAuthor(context, ref, reel.authorId!);
-              }
-            },
-            onDelete: _deleteReel,
-          );
+          return _cloudPager(posts);
         },
       );
     }
+    return _curationPager();
+  }
 
-    // Oturum yok → küratörlük ayetlerinden kompozisyon reels (video yok).
+  Widget _cloudPager(List<FeedPost> input) {
+    // Sabit liste (profil/Kaydedilenler) zaten kullanıcının sırası.
+    final posts = widget.posts == null ? _stableOrder(input) : input;
+    final myId = ref.read(supabaseGatewayProvider).client?.auth.currentUser?.id;
+    final reels = posts
+        .map((p) {
+          // Sunucu gerçeği optimistik niyetle uzlaştıysa override'ı bırak.
+          if (_optimistic[p.id] == p.likedByMe) _optimistic.remove(p.id);
+          return _Reel(
+            id: p.id,
+            isCuration: false,
+            arabic: p.arabic,
+            meal: p.meal,
+            caption: p.caption,
+            reference: p.reference,
+            topic: p.topic,
+            template: _Reel.templateFor(p.templateId),
+            videoUrl: p.videoUrl,
+            thumbnailUrl: p.thumbnailUrl,
+            audioUrl: p.audioUrl,
+            authorName: p.authorName,
+            authorId: p.authorId,
+            authorInitial: p.authorName.isNotEmpty
+                ? p.authorName.characters.first
+                : '?',
+            authorAvatarUrl: p.authorAvatarUrl,
+            authorUsername: p.authorUsername,
+            // Optimistik niyet sunucudan farklıysa sayıyı da ±1 kaydır (sabit
+            // listede yeniden çekim olmadığından sayı aksi halde donardı).
+            likeCount: switch ((p.likeCount, _optimistic[p.id])) {
+              (final n, final want?) when want != p.likedByMe =>
+                want ? n + 1 : (n > 0 ? n - 1 : 0),
+              (final n, _) => n,
+            },
+            commentCount: p.commentCount,
+            liked: _optimistic[p.id] ?? p.likedByMe,
+            canModerate: p.authorId != myId,
+            isOwn: myId != null && p.authorId == myId,
+            isPending: p.isPending,
+            mealCues: p.mealCues,
+            mealCueStyle: p.mealCueStyle,
+            recitation: p.recitation,
+            mealOverlay: p.mealOverlay,
+            cardStyle: p.cardStyle,
+            layers: p.layers,
+            durationSec: p.durationSec,
+            audioStartSec: p.audioStartSec,
+            bgFx: p.bgFx,
+            square: p.square,
+            videoAudio: p.videoAudio,
+            tags: p.tags,
+          );
+        })
+        .toList(growable: false);
+    return _ReelsPager(
+      reels: reels,
+      // Sabit liste (profil/Kaydedilenler) kullanıcının seçtiği içerik → reklamsız.
+      adInterval: widget.posts == null ? _adInterval : null,
+      initialPage: widget.initialPage.clamp(0, reels.length - 1),
+      onLike: (reel) => _toggleLike(reel.id, reel.liked),
+      onComment: (reel) => _openComments(reel),
+      onReport: (reel) =>
+          _reportContent(context, ref, targetId: reel.id, isComment: false),
+      onBlock: (reel) {
+        if (reel.authorId != null && reel.authorId != myId) {
+          _blockAuthor(context, ref, reel.authorId!);
+        }
+      },
+      onDelete: _deleteReel,
+    );
+  }
+
+  /// Oturum yok → küratörlük ayetlerinden kompozisyon reels (video yok).
+  Widget _curationPager() {
     final async = ref.watch(feedProvider);
     return async.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -491,10 +618,13 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
               template: kTemplates[i % kTemplates.length],
             ),
         ];
-        return _ReelsPager(reels: reels);
+        return _ReelsPager(reels: reels, adInterval: _adInterval);
       },
     );
   }
+
+  /// Kaç reelste bir sponsorlu sayfa; null → reklam yok.
+  int? get _adInterval => ref.watch(reelAdIntervalProvider).value;
 
   /// Beğeni: in-flight guard (çift dokunma engellenir) + optimistik ikon.
   Future<void> _toggleLike(String postId, bool currentlyLiked) async {
@@ -531,6 +661,9 @@ class _ReelsViewState extends ConsumerState<_ReelsView> {
       if (!mounted) return;
       ref.invalidate(cloudReelsProvider);
       messenger.showSnackBar(const SnackBar(content: Text('Reel silindi.')));
+      // Sabit listede (profil/Kaydedilenler) silinen sayfa kalmasın → geri dön.
+      // (Izgara dönüşte kendini tazeler — bkz. _PostGrid.)
+      if (widget.posts != null) Navigator.of(context).maybePop();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Silinemedi: $e')));
     }
@@ -569,6 +702,8 @@ class _ReelsEmpty extends StatelessWidget {
 class _ReelsPager extends StatefulWidget {
   const _ReelsPager({
     required this.reels,
+    this.adInterval,
+    this.initialPage = 0,
     this.onLike,
     this.onComment,
     this.onReport,
@@ -577,6 +712,10 @@ class _ReelsPager extends StatefulWidget {
   });
 
   final List<_Reel> reels;
+
+  /// Kaç reelste bir sponsorlu sayfa; null → reklamsız akış.
+  final int? adInterval;
+  final int initialPage;
   final void Function(_Reel reel)? onLike;
   final void Function(_Reel reel)? onComment;
   final void Function(_Reel reel)? onReport;
@@ -588,21 +727,103 @@ class _ReelsPager extends StatefulWidget {
 }
 
 class _ReelsPagerState extends State<_ReelsPager> with WidgetsBindingObserver {
-  final _controller = PageController();
-  int _current = 0;
+  late final _controller = PageController(initialPage: widget.initialPage);
+  late int _current = widget.initialPage;
   bool _foreground = true;
+
+  /// Akış öğeleri: [_Reel] ya da yüklenmiş [NativeAd]. Reklam yalnız
+  /// YÜKLENDİKTEN sonra ve görünen sayfanın ilerisine eklenir → boş reklam
+  /// sayfası olmaz, kullanıcının konumu kaymaz.
+  late List<Object> _items = [...widget.reels];
+  bool _adLoading = false;
+
+  /// Doluluk yok/başarısız → bu ana kadar yeni istek yok (AdMob'u yormasın).
+  DateTime? _adRetryAfter;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _maybeLoadAd();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReelsPager old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.reels, widget.reels)) {
+      // Yenilenen reels listesine reklamları eski konumlarında geri koy.
+      final next = <Object>[...widget.reels];
+      for (var i = 0; i < _items.length; i++) {
+        final item = _items[i];
+        if (item is NativeAd) {
+          if (i <= next.length) {
+            next.insert(i, item);
+          } else {
+            item.dispose();
+          }
+        }
+      }
+      _items = next;
+    }
+    if (old.adInterval != widget.adInterval) _maybeLoadAd();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
+    // ponytail: reklamlar oturum boyunca tutulur (her `interval` reelste bir
+    // küçük nesne); çok uzun oturumda bellek artarsa geride kalanları
+    // yer tutucuyla değiştir.
+    for (final item in _items) {
+      if (item is NativeAd) item.dispose();
+    }
     super.dispose();
+  }
+
+  void _maybeLoadAd() {
+    final interval = widget.adInterval;
+    if (interval == null || _adLoading) return;
+    if (_adRetryAfter?.isAfter(DateTime.now()) ?? false) return;
+    // Önde henüz görülmemiş reklam varsa yenisi yüklenmez (birikmesin;
+    // native reklamlar ~1 saatte bayatlar).
+    if (_items.indexWhere((e) => e is NativeAd, _current + 1) != -1) return;
+    final isAd = [for (final i in _items) i is NativeAd];
+    if (nextAdInsertIndex(isAd, _current, interval) == null) return;
+    _adLoading = true;
+    NativeAd(
+      adUnitId: AdsService.nativeUnitId,
+      factoryId: kReelAdFactoryId,
+      request: const AdRequest(),
+      nativeAdOptions: NativeAdOptions(
+        mediaAspectRatio: MediaAspectRatio.portrait,
+        videoOptions: VideoOptions(startMuted: true),
+      ),
+      listener: NativeAdListener(
+        onAdLoaded: (ad) {
+          _adLoading = false;
+          final interval = widget.adInterval;
+          final at = !mounted || interval == null
+              ? null
+              : nextAdInsertIndex(
+                  [for (final i in _items) i is NativeAd],
+                  _current,
+                  interval,
+                );
+          if (at == null) {
+            ad.dispose();
+            return;
+          }
+          setState(() => _items.insert(at, ad));
+        },
+        onAdFailedToLoad: (ad, error) {
+          ad.dispose();
+          _adLoading = false;
+          _adRetryAfter = DateTime.now().add(const Duration(seconds: 60));
+          debugPrint('Reels reklamı yüklenemedi: ${error.message}');
+        },
+      ),
+    ).load();
   }
 
   // Uygulama arka plana geçince video + müzik durur (JustAudioBackground
@@ -622,10 +843,17 @@ class _ReelsPagerState extends State<_ReelsPager> with WidgetsBindingObserver {
     return PageView.builder(
       controller: _controller,
       scrollDirection: Axis.vertical,
-      itemCount: widget.reels.length,
-      onPageChanged: (i) => setState(() => _current = i),
+      itemCount: _items.length,
+      onPageChanged: (i) {
+        setState(() => _current = i);
+        _maybeLoadAd();
+      },
       itemBuilder: (context, i) {
-        final reel = widget.reels[i];
+        final item = _items[i];
+        if (item is NativeAd) {
+          return _ReelAdPage(key: ObjectKey(item), ad: item);
+        }
+        final reel = item as _Reel;
         return _ReelPage(
           // Anahtar: sayfa kimliği → controller'lar sayfaya bağlı yeniden kurulmaz.
           key: ValueKey(reel.id),
@@ -695,8 +923,23 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
   bool _userPaused = false;
   bool _disposed = false;
   bool _showHeart = false; // çift dokun beğeni kalp animasyonu
-  bool _saved = false; // bu oturumda koleksiyona kaydedildi mi (efemer)
+  bool _saved = false; // küratörlük: bu oturumda koleksiyona kaydedildi mi
   bool _immersive = false; // tam ekran: yalnız video + ilerleme çubuğu
+
+  /// Yazar profili üstte açık: sayfa hâlâ `isActive`, ama arka plan sesi
+  /// yeniden başlamasın (her build `_syncBackgroundAudio` çağırır).
+  bool _authorOpen = false;
+
+  /// Bu sayfanın tilavet listesi oynatıcıya yüklendi mi (sayfa gizlenince
+  /// sıfırlanır; başka sayfa oynatıcıya kendi sesini yükler).
+  bool _recitationLoaded = false;
+
+  /// Keşfet ilgi sinyali: sayfa görünür + oynuyorken geçen süre. Sayfa
+  /// görünmez olunca / dispose'da `record_reel_view` ile gönderilir.
+  final _watch = Stopwatch();
+
+  /// dispose'da `ref` kullanılamaz → baştan tut.
+  late final ReelViewTracker _tracker = ref.read(reelViewTrackerProvider);
 
   bool get _hasVideo =>
       widget.reel.videoUrl != null && widget.reel.videoUrl!.isNotEmpty;
@@ -706,9 +949,22 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     return (url == null || url.isEmpty) ? null : url;
   }
 
+  /// İzleme süresini gönder ve sıfırla. Küratörlük (kalıcı id yok) ve
+  /// kendi gönderileri ilgi sinyali değildir.
+  void _flushWatch([_Reel? forReel]) {
+    _watch.stop();
+    final sec = _watch.elapsedMilliseconds / 1000;
+    _watch.reset();
+    final reel = forReel ?? widget.reel;
+    if (reel.isCuration || reel.isOwn || sec < 1) return;
+    final ms = _video?.value.duration.inMilliseconds ?? 0;
+    _tracker.record(reel.id, sec, ms > 0 ? ms / 1000 : reel.durationSec);
+  }
+
   @override
   void initState() {
     super.initState();
+    _tracker; // late final'ı ref geçerliyken çöz
     // BELLEK: controller yalnız GÖRÜNÜR sayfada kurulur. PageView sürükleme
     // sırasında komşu sayfaları da inşa eder; koşulsuz kurulsaydı aynı anda
     // 2-3 video decoder canlı kalır, kare düşerdi. Aynı anda tek controller.
@@ -717,7 +973,11 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
 
   Future<void> _initVideo() async {
     final url = widget.reel.videoUrl!;
-    final c = VideoPlayerController.networkUrl(Uri.parse(url));
+    // Katman sesleri ve müzikle karışabilsin (ses odağını tek başına almasın).
+    final c = VideoPlayerController.networkUrl(
+      Uri.parse(url),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
     _video = c;
     try {
       await c.initialize();
@@ -729,7 +989,7 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
       if (!identical(_video, c)) return await c.dispose();
       if (_disposed || !mounted) return;
       await c.setLooping(true);
-      // Instagram gibi sessiz başlar; kullanıcı sessize-alma düğmesiyle açar.
+      // Sesli başlar; kullanıcı duraklatınca çıkan ses tuşuyla kapatır.
       await c.setVolume(ref.read(reelsMutedProvider) ? 0 : 1);
       if (!identical(_video, c)) return await c.dispose();
       if (_disposed || !mounted) return;
@@ -765,6 +1025,9 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     // Aynı slota farklı videoUrl'li reel gelirse (liste invalidate sonrası):
     // eski controller'ı dispose edip yeniden kur — orphan controller kalmaz.
     // NOT: burada setState yok — didUpdateWidget'ı build zaten izler.
+    // Slota başka reel geldiyse süre ESKİ reel'e yazılsın (controller'dan
+    // süre okunacağı için bırakmadan önce).
+    if (oldWidget.reel.id != widget.reel.id) _flushWatch(oldWidget.reel);
     if (oldWidget.reel.videoUrl != widget.reel.videoUrl) {
       _releaseVideo();
       if (_hasVideo && widget.isActive) _initVideo();
@@ -775,9 +1038,12 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
       // Sayfa görünür oldu → controller'ı şimdi kur (initState'te kurulmadı).
       if (_hasVideo && _video == null) _initVideo();
     } else {
-      // Sayfa görünmez oldu → decoder'ı serbest bırak (pil + bellek) ve
+      // Sayfa görünmez oldu → izleme süresini gönder (süre controller'dan
+      // okunur, bırakmadan ÖNCE), decoder'ı serbest bırak (pil + bellek) ve
       // arka plan müziğini durdur (bir sonraki sayfa kendi parçasını açar).
+      _flushWatch();
       _releaseVideo();
+      _recitationLoaded = false;
       ref.read(reelAudioServiceProvider).pause();
     }
   }
@@ -788,17 +1054,40 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
   /// gerekiyor. Oynatıcı AYRI bir örnek (`reelAudioServiceProvider`) — akışı
   /// kaydırmak kullanıcının süren tilavetini öldürmez.
   void _syncBackgroundAudio(bool muted) {
+    final reel = widget.reel;
+    if (reel.recitation && reel.mealCues.isNotEmpty) {
+      final audio = ref.read(reelAudioServiceProvider);
+      if (!widget.isActive || muted || _userPaused || _authorOpen) {
+        audio.pause();
+        return;
+      }
+      if (!_recitationLoaded) {
+        _recitationLoaded = true;
+        audio.playPlaylist([
+          for (final c in reel.mealCues) ayahAudioUrl(c.surah, c.ayah),
+        ], title: reel.reference.isEmpty ? 'Tilavet' : reel.reference);
+      } else if (!audio.player.playing) {
+        audio.player.play();
+      }
+      return;
+    }
     final url = widget.reel.audioUrl;
     final audio = ref.read(reelAudioServiceProvider);
-    if (!widget.isActive || url == null || muted || _userPaused) {
+    if (!widget.isActive ||
+        url == null ||
+        muted ||
+        _userPaused ||
+        _authorOpen) {
       audio.pause();
       return;
     }
+    final start = widget.reel.audioStartSec;
     audio.playUrl(
       url,
       title: widget.reel.reference.isEmpty
           ? 'Reels müziği'
           : widget.reel.reference,
+      start: start > 0 ? Duration(milliseconds: (start * 1000).round()) : null,
     );
   }
 
@@ -806,6 +1095,7 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
   void dispose() {
     // Önce işaretle: devam eden _initVideo async'i disposed controller'a dokunmasın.
     _disposed = true;
+    _flushWatch();
     _video?.dispose();
     super.dispose();
   }
@@ -841,9 +1131,24 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     );
   }
 
+  /// Videosu olmayan ama arka plan sesi (müzik/tilavet) çalan reel: duraklatma
+  /// yalnız sesi durdurur — yoksa ses tuşuna (duraklatınca görünür) erişilemezdi.
+  bool get _hasBackgroundAudio =>
+      widget.reel.audioUrl != null ||
+      (widget.reel.recitation && widget.reel.mealCues.isNotEmpty);
+
+  bool get _canTogglePlay =>
+      (_hasVideo && _initialized) || (!_hasVideo && _hasBackgroundAudio);
+
   void _togglePlay() {
     final c = _video;
-    if (c == null || !_initialized) return;
+    if (c == null || !_initialized) {
+      // Durağan reel: `_syncBackgroundAudio` `_userPaused`'a uyar (build'de).
+      if (!_hasVideo && _hasBackgroundAudio) {
+        setState(() => _userPaused = !_userPaused);
+      }
+      return;
+    }
     setState(() {
       if (c.value.isPlaying) {
         c.pause();
@@ -855,20 +1160,54 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     });
   }
 
-  /// Kaydet → ayeti Koleksiyonlar'a ekler (Günün Ayeti / Ayet Bul ile aynı
-  /// depo). Hata yutulmaz: kullanıcı neden kaydedilmediğini görür.
+  /// Yazar adına/avatarına dokunma → profil. Sesli başlangıç yüzünden önce
+  /// video + arka plan sesi durdurulur; profil kapanınca kaldığı yerden sürer.
+  Future<void> _openAuthor() async {
+    final reel = widget.reel;
+    if (reel.isOwn) {
+      context.go('/profile'); // kendi profili alt sekmede
+      return;
+    }
+    _authorOpen = true;
+    _video?.pause();
+    ref.read(reelAudioServiceProvider).pause();
+    await context.push('/profile/${reel.authorId}');
+    if (!mounted) return;
+    _authorOpen = false;
+    if (widget.isActive && !_userPaused) _video?.play();
+    setState(() {}); // build → `_syncBackgroundAudio` sesi geri açar
+  }
+
+  /// Kaydet. Bulut reel'i → Kaydedilenler'e ekler/çıkarır (profil sekmesi).
+  /// Küratörlük reel'inin kalıcı gönderi id'si yok → ayeti Koleksiyonlar'a
+  /// ekler (eski davranış). Hata yutulmaz: kullanıcı nedenini görür.
   Future<void> _save() async {
-    if (_saved) return;
     final reel = widget.reel;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(collectionsRepositoryProvider)
-          .add(reference: reel.reference, arabic: reel.arabic, meal: reel.meal);
-      if (!mounted) return;
-      setState(() => _saved = true);
+      if (reel.isCuration) {
+        if (_saved) return;
+        await ref
+            .read(collectionsRepositoryProvider)
+            .add(
+              reference: reel.reference,
+              arabic: reel.arabic,
+              meal: reel.meal,
+            );
+        if (!mounted) return;
+        setState(() => _saved = true);
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Koleksiyonlarına kaydedildi.')),
+        );
+        return;
+      }
+      final nowSaved = await ref
+          .read(savedReelsRepositoryProvider)
+          .toggle(reel.id);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Koleksiyonlarına kaydedildi.')),
+        SnackBar(
+          content: Text(nowSaved ? 'Kaydedildi.' : 'Kayıtlardan çıkarıldı.'),
+        ),
       );
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Kaydedilemedi: $e')));
@@ -889,15 +1228,23 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     final reel = widget.reel;
     // Sessize-alma durumu global; değişince oynayan videoya anında uygula.
     final muted = ref.watch(reelsMutedProvider);
-    // Arka plan müziği varken videonun KENDİ sesi susar: küratörlü parça
-    // duyulsun, iki ses üst üste binmesin.
+    // Arka plan müziği varken videonun KENDİ sesi susar — yazar karışımı
+    // seçtiyse (`video_audio`) ikisi birlikte çalar.
     if (_video != null && _initialized) {
-      _video!.setVolume(muted || reel.audioUrl != null ? 0 : 1);
+      final other = reel.audioUrl != null || reel.recitation;
+      _video!.setVolume(muted || (other && !reel.videoAudio) ? 0 : 1);
     }
     _syncBackgroundAudio(muted);
+    // İzleme kronometresi: görünür, oynuyor ve profil üstte değilken sayar.
+    if (widget.isActive && !_userPaused && !_authorOpen) {
+      if (!_watch.isRunning) _watch.start();
+    } else if (_watch.isRunning) {
+      _watch.stop();
+    }
+    final ayahs = reelAyahs(cues: reel.mealCues, reference: reel.reference);
 
     return GestureDetector(
-      onTap: _hasVideo ? _togglePlay : null,
+      onTap: _hasVideo || _hasBackgroundAudio ? _togglePlay : null,
       onDoubleTap: widget.onLike == null ? null : _onDoubleTap,
       child: Stack(
         fit: StackFit.expand,
@@ -907,6 +1254,27 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
           // Okunurluk için üst + alt scrim (tam ekranda da kalır: ilerleme
           // çubuğu ve süre okunmalı).
           const _BottomScrim(),
+          // Video Edit katmanları: stüdyo ve yönetici önizlemesiyle AYNI
+          // çizici; saat videodan, tilavetten ya da gönderi süresinden.
+          // Videodan bulunan altyazı videosuz gönderide de (video katmanı)
+          // gönderi saatiyle çizilir — saat burada.
+          if (reel.layers.isNotEmpty || _clockSubtitle(reel))
+            _ReelLayers(
+              reel: reel,
+              video: _hasVideo && _initialized ? _video : null,
+              running: widget.isActive && !_userPaused && !_authorOpen,
+            ),
+          // Video Edit tilaveti: okunan ayetin meali kart stiliyle (eski
+          // gönderiler; katmanlı gönderide ayet katmanları bunu üstlenir).
+          if (reel.layers.isEmpty &&
+              reel.recitation &&
+              reel.mealOverlay &&
+              reel.mealCues.isNotEmpty)
+            ReelRecitationOverlay(
+              player: ref.read(reelAudioServiceProvider).player,
+              cues: reel.mealCues,
+              style: reel.cardStyle,
+            ),
           // Çift dokun beğeni kalbi.
           if (_showHeart)
             const Center(
@@ -940,15 +1308,29 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
                 : _openReference,
             muted: muted,
             onToggleMute: () => ref.read(reelsMutedProvider.notifier).toggle(),
-            // Kaydet yalnız künyesi olan reel'de anlamlı (koleksiyon kaydı künyeli).
-            onSave: reel.reference.isEmpty ? null : _save,
-            saved: _saved,
+            // Küratörlükte kayıt koleksiyona gider → künye şart; bulut reel'i
+            // id ile kaydedilir.
+            onSave: reel.isCuration && reel.reference.isEmpty ? null : _save,
+            saved: reel.isCuration
+                ? _saved
+                : ref.watch(savedReelIdsProvider).value?.contains(reel.id) ??
+                      false,
             video: _hasVideo && _initialized ? _video : null,
             immersive: _immersive,
             onToggleImmersive: () => setState(() => _immersive = !_immersive),
-            showPlayIcon: _hasVideo && _initialized && _userPaused,
+            showPlayIcon: _canTogglePlay && _userPaused,
+            onOpenAuthor: reel.isCuration || reel.authorId == null
+                ? null
+                : _openAuthor,
+            onMeal: ayahs.isEmpty
+                ? null
+                : () => showReelAyahSheet(context, ayahs, tafsir: false),
+            onTafsir: ayahs.isEmpty
+                ? null
+                : () => showReelAyahSheet(context, ayahs, tafsir: true),
             subtitle:
-                reel.mealCues.isNotEmpty &&
+                !reel.recitation &&
+                    reel.mealCues.isNotEmpty &&
                     _hasVideo &&
                     _initialized &&
                     _video != null
@@ -964,8 +1346,49 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
     );
   }
 
+  /// Tilavetsiz cue'lu, arka plan videosu OLMAYAN gönderi: altyazı gönderi
+  /// saatiyle [_ReelLayers] içinde çizilir (videolu olanı [ReelSubtitle]).
+  bool _clockSubtitle(_Reel reel) =>
+      !reel.recitation && reel.mealCues.isNotEmpty && !_hasVideo;
+
   Widget _background() {
     if (_hasVideo && _initialized && _video != null) {
+      final fx = widget.reel.bgFx;
+      // Kare gönderi: video ortalanmış kareye kırpılır (stüdyo önizlemesi).
+      if (widget.reel.square) {
+        final v = _video!;
+        Widget cover() => FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox.fromSize(size: v.value.size, child: VideoPlayer(v)),
+        );
+        if (!fx.isNone) {
+          return ColoredBox(
+            color: AppColors.mediaLetterbox,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: ClipRect(
+                  child: FxBackground(
+                    fx: fx,
+                    sourceSize: v.value.size,
+                    child: VideoPlayer(v),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        return _BlurredFill(aspectRatio: 1, media: (_) => cover());
+      }
+      // Efektli videoda bulanık dolgu yok: stüdyodaki gibi kartı kaplar.
+      if (!fx.isNone) {
+        return FxBackground(
+          fx: fx,
+          sourceSize: _video!.value.size,
+          child: VideoPlayer(_video!),
+        );
+      }
       return _VideoFill(video: _video!);
     }
     final poster = _poster;
@@ -985,29 +1408,70 @@ class _ReelPageState extends ConsumerState<_ReelPage> {
   }
 }
 
-/// Reel videosu: ekran HER ZAMAN dolu, video hiç kırpılmaz.
-///
-/// Arkada aynı videonun ekranı kaplayan (cover) bulanık kopyası; önde video
-/// genişliğe sığdırılmış hâlde. Video ekranın [shortFraction]'ından uzunsa
-/// ÜSTE yaslanır (alttaki boşlukta bulanık kopya görünür); daha kısaysa
-/// (yatay video) ORTALANIR, üstte ve altta bulanık kopya kalır. Aynı
-/// controller iki `VideoPlayer`a verilir — ikisi aynı dokuyu (texture)
-/// gösterir, ikinci bir decoder AÇILMAZ.
+/// Reel medyasının yerleşimi: ekran HER ZAMAN dolu, medya hiç kırpılmaz
+/// (bkz. [_BlurredFill]).
 @visibleForTesting
 class VideoFillLayout {
   const VideoFillLayout._();
 
-  /// Genişliğe sığan yükseklik ekranın bu kesrinden kısaysa ortalanır.
-  static const double shortFraction = 0.6;
-
+  /// Medya her zaman dikeyde ORTALANIR (Instagram gibi): bulanık kopya
+  /// üstte ve altta eşit kalır. Eskiden dikey video üste yaslanıyordu; tüm
+  /// bulanık şerit alt menünün arkasında kalıyordu.
   static Alignment alignmentFor({
     required double aspectRatio,
     required Size screen,
-  }) {
-    final fittedHeight = screen.width / aspectRatio;
-    return fittedHeight < screen.height * shortFraction
-        ? Alignment.center
-        : Alignment.topCenter;
+  }) => Alignment.center;
+}
+
+/// Instagram tarzı dolgu: arkada medyanın ekranı kaplayan (cover), güçlü
+/// bulanık ve hafif karartılmış kopyası; önde medyanın kendisi genişliğe
+/// sığmış, ORTADA ve keskin kenarlı. Düz renk kartta arka kopya aynı renk
+/// olduğundan kart kesintisiz tam ekran görünür.
+class _BlurredFill extends StatelessWidget {
+  const _BlurredFill({required this.media, required this.aspectRatio});
+
+  /// Aynı medyanın verilen sığdırma ile çizimi (arka: cover, ön: contain).
+  final Widget Function(BoxFit fit) media;
+  final double aspectRatio;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: AppColors.mediaLetterbox,
+            child: ClipRect(
+              // 1.15× + aynalı kenar: bulanıklık ekran kenarında koyu saçak
+              // (şeffaf piksel örneklemesi) üretmesin.
+              child: Transform.scale(
+                scale: 1.15,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(
+                    sigmaX: 40,
+                    sigmaY: 40,
+                    tileMode: TileMode.mirror,
+                  ),
+                  child: media(BoxFit.cover),
+                ),
+              ),
+            ),
+          ),
+          const ColoredBox(color: Color(0x59000000)),
+          Align(
+            alignment: VideoFillLayout.alignmentFor(
+              aspectRatio: aspectRatio,
+              screen: box.biggest,
+            ),
+            child: AspectRatio(
+              aspectRatio: aspectRatio,
+              child: media(BoxFit.contain),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1018,88 +1482,95 @@ class _VideoFill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = video.value;
-    final ar = value.aspectRatio;
-    return LayoutBuilder(
-      builder: (context, box) => Stack(
-        fit: StackFit.expand,
-        children: [
-          // Bulanık dolgu: ekranı kaplar (kırpılabilir, yalnız zemin).
-          ColoredBox(
-            color: AppColors.mediaLetterbox,
-            child: ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  clipBehavior: Clip.hardEdge,
-                  child: SizedBox(
-                    width: value.size.width,
-                    height: value.size.height,
-                    child: VideoPlayer(video),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Bulanığı çok hafif karart: asıl video ayrışsın ama bulanık kopya
-          // GÖRÜNÜR kalsın (0x40 + koyu scrim onu yeşil bir düz alana
-          // çeviriyordu).
-          const ColoredBox(color: Color(0x1A000000)),
-          Align(
-            alignment: VideoFillLayout.alignmentFor(
-              aspectRatio: ar,
-              screen: box.biggest,
-            ),
-            // Alt ve üst kenar ~48 px'te bulanık kopyaya yumuşakça erir;
-            // keskin bir "kesim" çizgisi kalmaz.
-            child: AspectRatio(
-              aspectRatio: ar,
-              child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (rect) => LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0, 48 / rect.height, 1 - 48 / rect.height, 1],
-                  colors: const [
-                    Color(0x00FFFFFF),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFFFFF),
-                    Color(0x00FFFFFF),
-                  ],
-                ).createShader(rect),
-                child: VideoPlayer(video),
-              ),
-            ),
-          ),
-        ],
+    // Aynı controller iki `VideoPlayer`a verilir — ikisi aynı dokuyu gösterir,
+    // ikinci bir decoder AÇILMAZ.
+    return _BlurredFill(
+      aspectRatio: value.aspectRatio,
+      media: (fit) => FittedBox(
+        fit: fit,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: value.size.width,
+          height: value.size.height,
+          child: VideoPlayer(video),
+        ),
       ),
     );
   }
 }
 
-/// Tam ekran görsel arka plan (stüdyo 'still' reel'i veya video posteri).
-///
-/// Görsel KIRPILMAZ ([BoxFit.contain]): 9:16 stüdyo görseli uzun iPhone
-/// ekranında iki yandan kesilirdi. Boşluk, videonun letterbox'ıyla aynı zemin
-/// ([AppColors.mediaLetterbox]) ile dolar. Hareket/ölçek animasyonu yok —
-/// büyüyen görsel kırpmayı geri getirirdi. Görsel yüklenemezse dürüstçe
-/// [fallback] kompozisyona düşer — boş siyah ekran gösterilmez.
-class _StillBackground extends StatelessWidget {
+/// Tam ekran görsel arka plan (stüdyo 'still' reel'i veya video posteri):
+/// videoyla aynı bulanık dolgu. Görsel KIRPILMAZ (ön katman contain).
+/// En-boy oranı görselin kendisinden okunur; okunana kadar 9:16 varsayılır.
+/// Görsel yüklenemezse dürüstçe [fallback] kompozisyona düşer.
+class _StillBackground extends StatefulWidget {
   const _StillBackground({required this.url, required this.fallback});
 
   final String url;
   final Widget fallback;
 
   @override
+  State<_StillBackground> createState() => _StillBackgroundState();
+}
+
+class _StillBackgroundState extends State<_StillBackground> {
+  double _ar = 9 / 16;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StillBackground old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _resolve();
+  }
+
+  void _resolve() {
+    _detach();
+    final stream = NetworkImage(
+      widget.url,
+    ).resolve(createLocalImageConfiguration(context));
+    final listener = ImageStreamListener(
+      (info, _) {
+        final w = info.image.width, h = info.image.height;
+        if (mounted && w > 0 && h > 0) setState(() => _ar = w / h);
+      },
+      // Hata: `Image.network.errorBuilder` fallback'e düşer; oran gerekmez.
+      onError: (_, _) {},
+    );
+    stream.addListener(listener);
+    _stream = stream;
+    _listener = listener;
+  }
+
+  void _detach() {
+    final l = _listener;
+    if (l != null) _stream?.removeListener(l);
+    _stream = null;
+    _listener = null;
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.mediaLetterbox,
-      child: Image.network(
-        url,
-        fit: BoxFit.contain,
+    return _BlurredFill(
+      aspectRatio: _ar,
+      media: (fit) => Image.network(
+        widget.url,
+        fit: fit,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (context, error, stack) => fallback,
+        errorBuilder: (context, error, stack) => widget.fallback,
       ),
     );
   }
@@ -1305,6 +1776,128 @@ class _ReelBadge extends StatelessWidget {
 }
 
 /// Alt karartma gradyanı — overlay metnini okunur kılar.
+/// Reel katmanları + saatleri. Saat kaynağı (öncelik sırasıyla):
+/// video konumu → tilavet konumu (`recitationSec`) → müzik konumu (süreye
+/// göre döner) → kendi sayacı (süreye göre döner). Duraklatılınca durur.
+///
+/// Katman alanı (360×640) arka plan medyasıyla AYNI biçimde yerleşir:
+/// genişliğe sığdırılıp ortalanır (bkz. [VideoFillLayout]).
+class _ReelLayers extends ConsumerStatefulWidget {
+  const _ReelLayers({
+    required this.reel,
+    required this.video,
+    required this.running,
+  });
+
+  final _Reel reel;
+  final VideoPlayerController? video;
+  final bool running;
+
+  @override
+  ConsumerState<_ReelLayers> createState() => _ReelLayersState();
+}
+
+class _ReelLayersState extends ConsumerState<_ReelLayers>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker(_onTick);
+  Duration _elapsed = Duration.zero;
+  Duration _base = Duration.zero;
+  double _t = 0;
+
+  double get _dur {
+    final d = widget.reel.durationSec;
+    return d == null || d <= 0 ? kMinPostSec : d;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _ticker.start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReelLayers old) {
+    super.didUpdateWidget(old);
+    if (widget.running && !_ticker.isActive) {
+      _base = _elapsed;
+      _ticker.start();
+    } else if (!widget.running && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _onTick(Duration d) {
+    _elapsed = _base + d;
+    final t = _clock();
+    if ((t - _t).abs() > 0.02) setState(() => _t = t);
+  }
+
+  double _clock() {
+    final v = widget.video;
+    if (v != null && v.value.isInitialized) {
+      return v.value.position.inMilliseconds / 1000;
+    }
+    final reel = widget.reel;
+    final player = ref.read(reelAudioServiceProvider).player;
+    if (reel.recitation && reel.mealCues.isNotEmpty && player.playing) {
+      return recitationSec(reel.mealCues, player.currentIndex, player.position);
+    }
+    if (reel.audioUrl != null && player.playing) {
+      return (player.position.inMilliseconds / 1000) % _dur;
+    }
+    return (_elapsed.inMilliseconds / 1000) % _dur;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reel = widget.reel;
+    final subtitle =
+        widget.video == null && !reel.recitation && reel.mealCues.isNotEmpty;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: 360,
+              height: reel.square ? 360 : 640,
+              child: Stack(
+                children: [
+                  LayerStack(
+                    layers: reel.layers,
+                    t: _t,
+                    designSize: Size(360, reel.square ? 360 : 640),
+                    muted: ref.watch(reelsMutedProvider) || !widget.running,
+                  ),
+                  if (subtitle)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 24,
+                      child: Center(
+                        child: MealSubtitleBox(
+                          sec: _t,
+                          cues: reel.mealCues,
+                          style: reel.mealCueStyle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BottomScrim extends StatelessWidget {
   const _BottomScrim();
   @override
@@ -1321,7 +1914,7 @@ class _BottomScrim extends StatelessWidget {
             // okunurluğu için yalnız en alt şerit yoğunlaşır.
             stops: [0, 0.14, 0.62, 0.88, 1],
             colors: [
-              Color(0x73000000),
+              Color(0x40000000),
               Color(0x00000000),
               Color(0x00000000),
               Color(0x59000000),
@@ -1338,8 +1931,7 @@ class _BottomScrim extends StatelessWidget {
 /// cue yokken 0 yükseklik), sola hizalanır; sığmazsa kırpılmaz, ekran
 /// yüksekliğinin %30'u tavanına kadar ölçeklenip küçülür. Sabit 16/20/22 pt'lik
 /// uzun bir altyazı, tavan olmadan videoyu örter ve sol-alt sütunu ekranın
-/// dışına iterdi. ([FittedMealSubtitle] Meal Düzenle'ye özeldir: tavanı hep
-/// doldurur ve ortalar.)
+/// dışına iterdi.
 @visibleForTesting
 class ReelSubtitle extends StatelessWidget {
   const ReelSubtitle({
@@ -1389,8 +1981,7 @@ const _surahKeyFold = {
 /// 75'ini eşleştirmiyordu. Önce Türkçe küçültme (`toLowerCase` tek başına 'İ'
 /// için birleşik nokta üretir), sonra harf katlama, sonra [a-z0-9] dışı atılır.
 /// Tohumdaki parantezli takma ad ("Mü'min (Gâfir)", "Tebbet (Mesed)") atılır:
-/// künye yalnız ana adı taşır.
-@visibleForTesting
+/// künye yalnız ana adı taşır. (Reels Meal/Tefsir düğmeleri de kullanır.)
 String surahNameKey(String s) {
   var k = s
       .replaceAll(RegExp(r'\(.*?\)'), '')
@@ -1443,11 +2034,21 @@ class _ReelOverlay extends StatelessWidget {
     this.onToggleMute,
     this.showPlayIcon = false,
     this.subtitle,
+    this.onMeal,
+    this.onTafsir,
+    this.onOpenAuthor,
   });
 
   final _Reel reel;
+
+  /// Yazar adı/avatarı → profil. null → küratörlük (dokunulamaz).
+  final VoidCallback? onOpenAuthor;
   final VoidCallback? onLike;
   final VoidCallback? onShare;
+
+  /// Gönderinin ayetlerinin meali / tefsiri (ayet yoksa null → gizli).
+  final VoidCallback? onMeal;
+  final VoidCallback? onTafsir;
   final VoidCallback? onComment;
   final VoidCallback? onReport;
   final VoidCallback? onBlock;
@@ -1474,20 +2075,33 @@ class _ReelOverlay extends StatelessWidget {
   /// Zaman kodlu altyazı; doluysa sol-alt sütunun ilk çocuğu.
   final Widget? subtitle;
 
-  /// Güvenli alan: üstte ses tuşu ve "Onay bekliyor" rozeti durum çubuğunun
-  /// altında kalmasın; altta (HomeShell.extendBody) içerik alt menünün
-  /// arkasına düşmesin. Ortadaki duraklatma ikonu SafeArea DIŞINDA: çift-dokun
-  /// kalbi gibi ekranın gerçek ortasında dursun.
+  /// Güvenli alan: üstte "Onay bekliyor" rozeti durum çubuğunun altında
+  /// kalsın; altta (HomeShell.extendBody) içerik alt menünün arkasına
+  /// düşmesin. Ortadaki duraklatma ikonu SafeArea DIŞINDA: çift-dokun kalbi
+  /// gibi ekranın gerçek ortasında dursun.
+  ///
+  /// Ses tuşu YALNIZ duraklatılınca, play ikonunun üstünde görünür; video
+  /// oynarken ekranda ses tuşu yoktur. Ses tuşu dokunuşu kendisi yutar
+  /// (video oynamaz); play ikonuna dokunuş arkadaki jest katmanına düşer.
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       if (showPlayIcon)
-        const Center(
-          child: Icon(
-            PhosphorIconsFill.play,
-            size: 56,
-            color: Colors.white70,
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onToggleMute != null) ...[
+                _MuteButton(muted: muted, onTap: onToggleMute!),
+                const SizedBox(height: 16),
+              ],
+              const Icon(
+                PhosphorIconsFill.play,
+                size: 56,
+                color: Colors.white70,
+              ),
+            ],
           ),
         ),
       SafeArea(child: _stack(context)),
@@ -1520,13 +2134,6 @@ class _ReelOverlay extends StatelessWidget {
                     'Bu içerik onay bekliyor, yalnız sana görünür yayında değil',
               ),
             ),
-          ),
-        // Sağ üst: sessize alma (yalnız gerçek video reel'lerinde anlamlı).
-        if (onToggleMute != null)
-          Positioned(
-            right: 14,
-            top: 14,
-            child: _MuteButton(muted: muted, onTap: onToggleMute!),
           ),
         if (!immersive) ...[
           Positioned(right: 12, bottom: bottomInset + 8, child: _actionRail()),
@@ -1578,6 +2185,24 @@ class _ReelOverlay extends StatelessWidget {
         tooltip: 'Paylaş',
         onTap: onShare,
       ),
+      if (onMeal != null)
+        _ActionButton(
+          key: const Key('reel_meal_action'),
+          icon: PhosphorIconsRegular.bookOpen,
+          color: Colors.white,
+          label: 'Meal',
+          tooltip: 'Ayetlerin mealini göster',
+          onTap: onMeal,
+        ),
+      if (onTafsir != null)
+        _ActionButton(
+          key: const Key('reel_tafsir_action'),
+          icon: PhosphorIconsRegular.scroll,
+          color: Colors.white,
+          label: 'Tefsir',
+          tooltip: 'Ayetlerin tefsirini göster',
+          onTap: onTafsir,
+        ),
       if (onSave != null)
         _ActionButton(
           key: const Key('reel_save_action'),
@@ -1585,7 +2210,7 @@ class _ReelOverlay extends StatelessWidget {
               ? PhosphorIconsFill.bookmarkSimple
               : PhosphorIconsRegular.bookmarkSimple,
           color: saved ? AppColors.leafOnMedia : Colors.white,
-          tooltip: saved ? 'Kaydedildi' : 'Koleksiyona kaydet',
+          tooltip: saved ? 'Kaydedildi' : 'Kaydet',
           onTap: onSave,
         ),
       if (onReport != null)
@@ -1627,20 +2252,40 @@ class _ReelOverlay extends StatelessWidget {
       if (subtitle != null) ...[subtitle!, const SizedBox(height: 12)],
       Row(
         children: [
-          _ReelAvatar(reel: reel),
-          const SizedBox(width: 10),
+          // Avatar + ad tek dokunma hedefi → yazarın profili.
           Flexible(
-            child: Text(
-              reel.isCuration
-                  ? 'Günün Seçkileri'
-                  : (reel.authorName ?? 'Kullanıcı'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.body(
-                size: 15,
-                weight: FontWeight.w700,
-                color: AppColors.onMedia,
-              ).copyWith(shadows: kReelTextShadow),
+            child: Semantics(
+              button: onOpenAuthor != null,
+              child: GestureDetector(
+                key: const Key('reel_author'),
+                onTap: onOpenAuthor,
+                behavior: HitTestBehavior.opaque,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ReelAvatar(reel: reel),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        // Benzersiz @kullaniciadi: aynı isimliler karışmasın
+                        // (göç öncesi kayıtta görünen isme düşer).
+                        reel.isCuration
+                            ? 'Günün Seçkileri'
+                            : (reel.authorUsername != null
+                                  ? '@${reel.authorUsername}'
+                                  : (reel.authorName ?? 'Kullanıcı')),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          size: 15,
+                          weight: FontWeight.w700,
+                          color: AppColors.onMedia,
+                        ).copyWith(shadows: kReelTextShadow),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           // Takip: yalnız başkasının bulut içeriğinde.
@@ -1653,6 +2298,10 @@ class _ReelOverlay extends StatelessWidget {
       if (captionText.isNotEmpty) ...[
         const SizedBox(height: 10),
         ReelCaption(text: captionText),
+      ],
+      if (reel.tags.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        ReelTagChips(tags: reel.tags),
       ],
       if (reel.reference.isNotEmpty) ...[
         const SizedBox(height: 10),
@@ -1679,6 +2328,15 @@ class _ReelAvatar extends StatelessWidget {
       ),
       child: CircleAvatar(
         backgroundColor: const Color(0xFF0B2A17),
+        // Resim varsa üstte çizilir; yüklenemezse alttaki baş harf görünür.
+        foregroundImage:
+            !reel.isCuration && (reel.authorAvatarUrl?.isNotEmpty ?? false)
+            ? NetworkImage(reel.authorAvatarUrl!)
+            : null,
+        onForegroundImageError:
+            !reel.isCuration && (reel.authorAvatarUrl?.isNotEmpty ?? false)
+            ? (_, _) {}
+            : null,
         child: reel.isCuration
             ? const Icon(
                 PhosphorIconsRegular.bookOpen,
@@ -1756,8 +2414,12 @@ class _FollowPillState extends ConsumerState<_FollowPill> {
           child: AnimatedContainer(
             duration: AppDurations.fast,
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            // Dolu zemin: içi boş hap açık renkli videolarda kayboluyordu.
+            // Takip Et = tema yeşili + koyu yazı; Takipte = koyu cam + açık yazı.
             decoration: BoxDecoration(
-              color: _following ? const Color(0x33FFFFFF) : Colors.transparent,
+              color: _following
+                  ? const Color(0x99000000)
+                  : AppColors.leafOnMedia,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: _following ? Colors.white54 : AppColors.leafOnMedia,
@@ -1768,8 +2430,8 @@ class _FollowPillState extends ConsumerState<_FollowPill> {
               _following ? 'Takipte' : 'Takip Et',
               style: AppTypography.body(
                 size: 12,
-                weight: FontWeight.w600,
-                color: AppColors.onMedia,
+                weight: FontWeight.w700,
+                color: _following ? AppColors.onMedia : const Color(0xFF0B2A17),
               ),
             ),
           ),
@@ -2011,7 +2673,9 @@ class _MuteButton extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Icon(
-            muted ? PhosphorIconsRegular.speakerSlash : PhosphorIconsRegular.speakerHigh,
+            muted
+                ? PhosphorIconsRegular.speakerSlash
+                : PhosphorIconsRegular.speakerHigh,
             color: Colors.white,
             size: 22,
           ),
@@ -2277,8 +2941,22 @@ class _CommentTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  comment.authorName,
+                Text.rich(
+                  TextSpan(
+                    text: comment.authorName,
+                    children: [
+                      if (comment.authorUsername != null)
+                        TextSpan(
+                          text: '  @${comment.authorUsername}',
+                          style: AppTypography.body(
+                            size: 12.5,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.body(
                     size: 13.5,
                     weight: FontWeight.w600,
@@ -2333,16 +3011,21 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
 
   /// Telif beyanı (App Store Guideline 5.2.3) — onaylanmadan yayın yapılamaz.
   bool _rightsAccepted = false;
-  bool _uploading = false;
 
-  /// Yayın sonrası onay kuyruğu bilgilendirmesi gösteriliyor mu?
-  bool _published = false;
+  /// Video belleğe okunurken (kuyruğa vermeden önce) çift dokunmayı engeller.
+  bool _uploading = false;
 
   static const _rightsLabel =
       'Bu içeriğin bana ait olduğunu veya paylaşma hakkım olduğunu onaylıyorum.';
 
+  /// Keşfet etiketleri (1–3, zorunlu).
+  List<String> _tags = const [];
+
   bool get _canPublish =>
-      !_uploading && _selectedMedia != null && _rightsAccepted;
+      !_uploading &&
+      _selectedMedia != null &&
+      _rightsAccepted &&
+      _tags.length >= kMinReelTags;
 
   @override
   void dispose() {
@@ -2403,77 +3086,66 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
       return;
     }
     setState(() => _uploading = true);
+    final Uint8List bytes;
     try {
-      final repo = ref.read(socialRepositoryProvider);
-      // Boyut kapısı `uploadPostMedia` içinde (tek yer) — seçim ile yayın
-      // arasında dosya değişse bile orada yakalanır.
-      final mediaUrl = await repo.uploadPostMedia(
-        await media.readAsBytes(),
-        isVideo: true,
-      );
-      final caption = _captionController.text.trim();
-      await repo.createPost(
-        reference: '',
-        arabic: '',
-        meal: caption,
-        caption: caption,
-        kind: 'video',
-        videoUrl: mediaUrl,
-      );
-      ref.invalidate(cloudReelsProvider);
-      if (mounted) setState(() => _published = true);
+      // Okumadan ÖNCE boyut: dev bir dosya belleğe alınıp OOM'a yol açmasın.
+      if (media.lengthSync() > kAyahVideoMaxBytes) {
+        throw StateError('Video çok büyük (en fazla 20 MB).');
+      }
+      bytes = await media.readAsBytes();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Hata: $e')));
+        setState(() => _uploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e is StateError ? e.message : 'Video okunamadı.'),
+          ),
+        );
       }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
+      return;
     }
+    if (!mounted) return;
+    // Yükleme arka planda sürer (üst bant ilerlemeyi gösterir); sheet hemen
+    // kapanır. Görev yalnız burada yakalanan veriyi kullanır.
+    final repo = ref.read(socialRepositoryProvider);
+    final caption = _captionController.text.trim();
+    final tags = _tags;
+    String? uploadedUrl;
+    ref
+        .read(reelUploadProvider.notifier)
+        .enqueue(
+          ReelUploadTask(
+            run: (report) async {
+              // Boyut kapısı `uploadPostMedia` içinde (tek yer).
+              // Yüklenen URL saklanır: createPost hatasından sonra
+              // "Tekrar dene" videoyu yeniden yüklemez.
+              final mediaUrl = uploadedUrl ??= await repo.uploadPostMedia(
+                bytes,
+                isVideo: true,
+                onProgress: (p) => report(p * 0.95),
+              );
+              await repo.createPost(
+                reference: '',
+                arabic: '',
+                meal: caption,
+                caption: caption,
+                tags: tags,
+                kind: 'video',
+                videoUrl: mediaUrl,
+              );
+            },
+          ),
+        );
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    // Kaydırılabilir: etiket seçiciyle form küçük ekranda / klavye açıkken
+    // sheet yüksekliğini aşar.
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottomPadding(context)),
-      child: _published ? _reviewNotice() : _form(),
-    );
-  }
-
-  /// Yayın sonrası onay kuyruğu şeffaflığı — kullanıcı içeriğini akışta hemen
-  /// göremezse "kayboldu" sanmasın diye açıkça söylüyoruz.
-  Widget _reviewNotice() {
-    return Column(
-      key: const Key('create_post_review_notice'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 8),
-        Icon(
-          PhosphorIconsRegular.hourglassHigh,
-          size: 44,
-          color: AppColors.goldInk,
-          semanticLabel: 'İnceleme bekleniyor',
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'İçeriğin incelemeye alındı. Onaylandığında Reels’te yayınlanacak.',
-          textAlign: TextAlign.center,
-          style: AppTypography.body(size: 15.5, color: AppColors.cream),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'O zamana kadar içeriğini “Onay bekliyor” rozetiyle yalnız sen görürsün.',
-          textAlign: TextAlign.center,
-          style: AppTypography.body(size: 13, color: AppColors.muted),
-        ),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Tamam'),
-        ),
-      ],
+      child: _form(),
     );
   }
 
@@ -2501,9 +3173,14 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
           maxLines: 3,
           style: AppTypography.body(size: 15, color: AppColors.cream),
           decoration: InputDecoration(
-            hintText: 'Bir şeyler yaz (isteğe bağlı)…',
+            hintText: 'Açıklama yaz (isteğe bağlı)…',
             hintStyle: AppTypography.body(size: 15, color: AppColors.muted),
           ),
+        ),
+        const SizedBox(height: 14),
+        ReelTagPicker(
+          selected: _tags,
+          onChanged: (t) => setState(() => _tags = t),
         ),
         const SizedBox(height: 14),
 
@@ -2514,7 +3191,10 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
             Expanded(
               child: TextButton.icon(
                 key: const Key('create_post_pick_video'),
-                icon: Icon(PhosphorIconsRegular.videoCamera, color: AppColors.goldInk),
+                icon: Icon(
+                  PhosphorIconsRegular.videoCamera,
+                  color: AppColors.goldInk,
+                ),
                 label: Text(
                   'Video Seç',
                   style: AppTypography.body(size: 14, color: AppColors.goldInk),
@@ -2543,10 +3223,7 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
             ),
             if (_selectedMedia != null)
               IconButton(
-                icon: Icon(
-                  PhosphorIconsRegular.trash,
-                  color: AppColors.muted,
-                ),
+                icon: Icon(PhosphorIconsRegular.trash, color: AppColors.muted),
                 tooltip: 'Seçimi kaldır',
                 onPressed: _uploading ? null : _clearMedia,
               ),
@@ -2631,6 +3308,8 @@ class _CreatePostSheetState extends ConsumerState<CreatePostSheet> {
           Text(
             _selectedMedia == null
                 ? 'Yayınlamak için bir video seçin.'
+                : _tags.isEmpty
+                ? 'Yayınlamak için en az 1 etiket seçin.'
                 : 'Yayınlamak için telif beyanını onaylayın.',
             key: const Key('create_post_publish_hint'),
             style: AppTypography.body(size: 12.5, color: AppColors.muted),
@@ -2847,6 +3526,13 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   bool _isFollowing = false;
   List<FeedPost> _posts = const [];
   bool _loading = true;
+  bool _avatarBusy = false;
+
+  /// Kendi profilinde "Kaydedilenler" sekmesi seçili mi.
+  bool _showSaved = false;
+
+  /// Kendi profilinde onay bekleyen resim (yalnız sahibine görünür).
+  String? _pendingAvatar;
   String? _effectiveUserId;
 
   /// Yükleme hatası mesajı. `null` = hata yok. Boş liste ile hatayı ayırmak
@@ -2876,9 +3562,13 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         repo.getUserPosts(_effectiveUserId!),
       ]);
       bool following = false;
+      String? pendingAvatar;
       final myId = client?.auth.currentUser?.id;
       if (myId != null && myId != _effectiveUserId) {
         following = await repo.isFollowing(myId, _effectiveUserId!);
+      } else if (myId != null) {
+        // Göç uygulanmamışsa tablo yok → bekleyen resim yok say (profil düşmesin).
+        pendingAvatar = await repo.myPendingAvatar().catchError((_) => null);
       }
       if (!mounted) return;
       setState(() {
@@ -2887,6 +3577,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         _followingCount = results[2] as int;
         _posts = results[3] as List<FeedPost>;
         _isFollowing = following;
+        _pendingAvatar = pendingAvatar;
         _error = null;
         _loading = false;
       });
@@ -2966,11 +3657,50 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     }
   }
 
+  /// Kullanıcı adı düzenleme. Kural/benzersizlik hatası depodan Türkçe gelir.
+  Future<void> _showEditUsernameDialog() async {
+    final current = _profile?['username'] as String? ?? '';
+    final next = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditNameDialog(
+        initial: current,
+        title: 'Kullanıcı adını düzenle',
+        hint: 'kullanici_adi',
+        prefix: '@',
+      ),
+    );
+    if (next == null || next.isEmpty || next == current || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(profileRepositoryProvider).updateUsername(next);
+      if (mounted) await _load();
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Kullanıcı adı güncellenemedi. Tekrar deneyin.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final client = ref.watch(supabaseClientProvider);
     final myId = client?.auth.currentUser?.id;
     final isOwnProfile = widget.userId == null || widget.userId == myId;
+    // Arka plan yüklemesi bitince yeni gönderi ızgarada görünsün.
+    ref.listen(reelUploadProvider, (prev, next) {
+      final finished = next.any(
+        (u) =>
+            u.status == ReelUploadStatus.done &&
+            !(prev ?? const []).any(
+              (p) => p.id == u.id && p.status == ReelUploadStatus.done,
+            ),
+      );
+      if (finished && isOwnProfile && mounted) _load();
+    });
 
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -3002,7 +3732,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
 
     final displayName = _profile?['display_name'] as String? ?? 'Kullanıcı';
     final initial = displayName.isNotEmpty
-        ? displayName.characters.first.toUpperCase()
+        ? trUpper(displayName.characters.first)
         : '?';
 
     return Scaffold(
@@ -3048,7 +3778,42 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       ),
               ),
               const SizedBox(height: 22),
-              Center(child: _ProfileAvatar(initial: initial)),
+              Center(
+                child: _ProfileAvatar(
+                  initial: initial,
+                  avatarUrl:
+                      _pendingAvatar ?? _profile?['avatar_url'] as String?,
+                  busy: _avatarBusy,
+                  onTap: isOwnProfile ? _changeAvatar : null,
+                ),
+              ),
+              // Moderasyon şeffaflığı: bekleyen resim yalnız sahibine görünür.
+              if (isOwnProfile && _pendingAvatar != null) ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: DecoratedBox(
+                    key: const Key('profile_avatar_pending'),
+                    decoration: BoxDecoration(
+                      color: AppColors.goldSoft,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      child: Text(
+                        'Profil resmin incelemede — onaylanınca herkese görünür',
+                        style: AppTypography.body(
+                          size: 11.5,
+                          weight: FontWeight.w600,
+                          color: AppColors.onGold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -3079,6 +3844,42 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   ],
                 ),
               ),
+              // Benzersiz kullanıcı adı: aynı isimli hesapları ayırır.
+              if (_profile?['username'] case final String username)
+                Center(
+                  child: InkWell(
+                    key: const Key('profile_username'),
+                    onTap: isOwnProfile ? _showEditUsernameDialog : null,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '@$username',
+                            style: AppTypography.body(
+                              size: 14.5,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          if (isOwnProfile) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              PhosphorIconsRegular.pencilSimple,
+                              size: 14,
+                              color: AppColors.muted,
+                              semanticLabel: 'Kullanıcı adını düzenle',
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 22),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -3086,6 +3887,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   followers: _followerCount,
                   following: _followingCount,
                   posts: _posts.length,
+                  onFollowers: () => _showFollowList(followers: true),
+                  onFollowing: () => _showFollowList(followers: false),
                 ),
               ),
               if (!isOwnProfile && myId != null)
@@ -3126,7 +3929,30 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                 ),
               const SizedBox(height: 24),
               Divider(height: 1, thickness: 1, color: AppColors.line),
-              if (_error != null)
+              if (isOwnProfile)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(
+                    children: [
+                      GoldChip(
+                        key: const Key('profile_tab_posts'),
+                        label: 'Gönderiler',
+                        selected: !_showSaved,
+                        onTap: () => setState(() => _showSaved = false),
+                      ),
+                      const SizedBox(width: 8),
+                      GoldChip(
+                        key: const Key('profile_tab_saved'),
+                        label: 'Kaydedilenler',
+                        selected: _showSaved,
+                        onTap: () => setState(() => _showSaved = true),
+                      ),
+                    ],
+                  ),
+                ),
+              if (isOwnProfile && _showSaved)
+                const _SavedReelsGrid()
+              else if (_error != null)
                 Padding(
                   padding: const EdgeInsets.all(32),
                   child: Column(
@@ -3158,75 +3984,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   width: MediaQuery.sizeOf(context).width,
                 ),
               ] else
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemCount: _posts.length,
-                  itemBuilder: (ctx, i) {
-                    final post = _posts[i];
-                    // `thumbnailUrl` zaten `thumbnail_url ?? media_url` — stüdyo
-                    // gönderileri poster'ı `media_url`'e yazdığı için fallback
-                    // ızgarayı dolduran şey (bkz. FeedPost.fromMap).
-                    final thumb = post.thumbnailUrl;
-                    return ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (thumb != null)
-                            Image.network(
-                              thumb,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, err, stack) =>
-                                  ColoredBox(color: AppColors.goldFaint),
-                            )
-                          else
-                            ColoredBox(
-                              color: AppColors.goldFaint,
-                              child: Icon(
-                                PhosphorIconsRegular.filmSlate,
-                                color: AppColors.goldInk,
-                              ),
-                            ),
-                          // Onay bekleyen gönderi yalnız yazarına görünür
-                          // (`feed_select_visible`); "gönderim nerede" sorusunu
-                          // ızgarada yanıtlıyoruz.
-                          if (post.isPending)
-                            Positioned(
-                              left: 6,
-                              top: 6,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: AppColors.goldSoft,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  child: Text(
-                                    'İncelemede',
-                                    style: AppTypography.body(
-                                      size: 10,
-                                      weight: FontWeight.w600,
-                                      color: AppColors.onGold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                _PostGrid(posts: _posts, onChanged: _retry),
             ],
           ),
         ),
@@ -3234,15 +3992,161 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     );
   }
 
-  /// Kendi profilinde "Video Paylaş" → reel paylaşım sheet'i; kapanınca
-  /// ızgara yenilenir (yeni gönderi "İncelemede" rozetiyle görünür).
-  Future<void> _openCreatePost() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const CreatePostSheet(),
+  /// Galeriden profil resmi seç → küçült (512 px) → yükle → profili tazele.
+  Future<void> _changeAvatar() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 85,
     );
-    if (mounted) await _load();
+    if (file == null || !mounted) return; // vazgeçti
+    setState(() => _avatarBusy = true);
+    try {
+      final bytes = await file.readAsBytes();
+      await ref
+          .read(profileRepositoryProvider)
+          .updateAvatar(bytes, ext: file.path.split('.').last);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Profil resmin incelemeye gönderildi. Onaylanınca herkese görünür.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Profil resmi güncellenemedi.')),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _avatarBusy = false);
+    await _load(); // yükleme hatası ayrı: _load kendi hatasını gösterir
+  }
+
+  /// Takipçi / Takip sayısına dokunma → hesap listesi. Satır → o profil.
+  Future<void> _showFollowList({required bool followers}) async {
+    final userId = _effectiveUserId;
+    if (userId == null) return;
+    final myId = ref.read(supabaseClientProvider)?.auth.currentUser?.id;
+    final future = ref
+        .read(profileRepositoryProvider)
+        .getFollowList(userId, followers: followers);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => _FollowListSheet(
+        title: followers ? 'Takipçiler' : 'Takip Edilenler',
+        emptyText: followers
+            ? 'Henüz takipçi yok.'
+            : 'Henüz kimse takip edilmiyor.',
+        future: future,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == myId) {
+      context.go('/profile');
+    } else if (picked != userId) {
+      await context.push('/profile/$picked');
+    }
+    if (mounted) await _load(); // sayılar değişmiş olabilir
+  }
+
+  /// Kendi profilinde "Video Paylaş" → reel paylaşım sheet'i. Yükleme arka
+  /// planda sürer; ızgara iş bitince `build`teki dinleyiciyle yenilenir.
+  Future<void> _openCreatePost() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => const CreatePostSheet(),
+  );
+}
+
+/// Takipçi / takip edilen hesap listesi. Dokunulan hesabın id'siyle kapanır.
+class _FollowListSheet extends StatelessWidget {
+  const _FollowListSheet({
+    required this.title,
+    required this.emptyText,
+    required this.future,
+  });
+  final String title;
+  final String emptyText;
+  final Future<List<Map<String, dynamic>>> future;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.6,
+      child: Column(
+        children: [
+          Text(
+            title,
+            style: AppTypography.body(
+              size: 17,
+              weight: FontWeight.w700,
+              color: AppColors.cream,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: future,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snap.hasError) {
+                  return const Center(child: Text('Liste yüklenemedi.'));
+                }
+                final rows = snap.data ?? const [];
+                if (rows.isEmpty) {
+                  return Center(
+                    child: Text(
+                      emptyText,
+                      style: AppTypography.body(
+                        size: 14,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  );
+                }
+                return ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, i) {
+                    final p = rows[i];
+                    final name = p['display_name'] as String? ?? 'Kullanıcı';
+                    final url = p['avatar_url'] as String?;
+                    final hasUrl = url != null && url.isNotEmpty;
+                    final username = p['username'] as String?;
+                    return ListTile(
+                      subtitle: username == null ? null : Text('@$username'),
+                      key: Key('follow_row_${p['id']}'),
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.goldFaint,
+                        foregroundImage: hasUrl ? NetworkImage(url) : null,
+                        child: Text(
+                          name.isEmpty ? '?' : trUpper(name.characters.first),
+                          style: AppTypography.body(
+                            weight: FontWeight.w700,
+                            color: AppColors.goldSoft,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => Navigator.of(context).pop(p['id'] as String),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -3273,14 +4177,30 @@ class _ProfileTitle extends StatelessWidget {
   }
 }
 
-/// Yeşil degrade halkalı büyük avatar (baş harf, serif).
+/// Yeşil degrade halkalı büyük avatar: resim varsa resim, yoksa baş harf.
+/// `onTap` doluysa (kendi profili) kamera rozeti çizilir ve resim değişir.
 class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.initial});
+  const _ProfileAvatar({
+    required this.initial,
+    this.avatarUrl,
+    this.onTap,
+    this.busy = false,
+  });
   final String initial;
+  final String? avatarUrl;
+  final VoidCallback? onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final letter = Center(
+      child: Text(
+        initial,
+        style: AppTypography.display(size: 44, color: AppColors.goldSoft),
+      ),
+    );
+    final url = avatarUrl;
+    final circle = Container(
       width: 96,
       height: 96,
       padding: const EdgeInsets.all(2),
@@ -3289,15 +4209,55 @@ class _ProfileAvatar extends StatelessWidget {
         gradient: AppColors.leafGradient,
       ),
       child: Container(
-        alignment: Alignment.center,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.goldFaint,
           border: Border.all(color: Colors.white, width: 3),
         ),
-        child: Text(
-          initial,
-          style: AppTypography.display(size: 44, color: AppColors.goldSoft),
+        child: busy
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+            : (url == null || url.isEmpty)
+            ? letter
+            : Image.network(
+                url,
+                fit: BoxFit.cover,
+                width: 96,
+                height: 96,
+                errorBuilder: (_, _, _) => letter,
+              ),
+      ),
+    );
+    if (onTap == null) return circle;
+    return Semantics(
+      button: true,
+      label: 'Profil resmini değiştir',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const Key('profile_avatar_change'),
+        onTap: busy ? null : onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            circle,
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: AppColors.leafGradient,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(
+                  PhosphorIconsFill.camera,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -3310,10 +4270,14 @@ class _ProfileStats extends StatelessWidget {
     required this.followers,
     required this.following,
     required this.posts,
+    this.onFollowers,
+    this.onFollowing,
   });
   final int followers;
   final int following;
   final int posts;
+  final VoidCallback? onFollowers;
+  final VoidCallback? onFollowing;
 
   @override
   Widget build(BuildContext context) {
@@ -3322,9 +4286,21 @@ class _ProfileStats extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
       child: Row(
         children: [
-          _StatBadge(PhosphorIconsRegular.users, '$followers', 'Takipçi'),
+          _StatBadge(
+            PhosphorIconsRegular.users,
+            '$followers',
+            'Takipçi',
+            key: const Key('profile_followers'),
+            onTap: onFollowers,
+          ),
           divider(),
-          _StatBadge(PhosphorIconsRegular.userCheck, '$following', 'Takip'),
+          _StatBadge(
+            PhosphorIconsRegular.userCheck,
+            '$following',
+            'Takip',
+            key: const Key('profile_following'),
+            onTap: onFollowing,
+          ),
           divider(),
           _StatBadge(PhosphorIconsRegular.monitorPlay, '$posts', 'Gönderi'),
         ],
@@ -3393,7 +4369,15 @@ class _ProfileEmpty extends StatelessWidget {
 /// element tam deactive olduktan sonra çalıştığı için teardown yarışı yaşanmaz.
 class _EditNameDialog extends StatefulWidget {
   final String initial;
-  const _EditNameDialog({required this.initial});
+  final String title;
+  final String hint;
+  final String? prefix;
+  const _EditNameDialog({
+    required this.initial,
+    this.title = 'İsmi düzenle',
+    this.hint = 'Görünen adınız',
+    this.prefix,
+  });
 
   @override
   State<_EditNameDialog> createState() => _EditNameDialogState();
@@ -3413,11 +4397,14 @@ class _EditNameDialogState extends State<_EditNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('İsmi düzenle'),
+      title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(hintText: 'Görünen adınız'),
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          prefixText: widget.prefix,
+        ),
       ),
       actions: [
         TextButton(
@@ -3437,29 +4424,34 @@ class _StatBadge extends StatelessWidget {
   final IconData icon;
   final String value;
   final String label;
-  const _StatBadge(this.icon, this.value, this.label);
+  final VoidCallback? onTap;
+  const _StatBadge(this.icon, this.value, this.label, {super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 22, color: AppColors.goldInk),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: AppTypography.body(
-              size: 18,
-              weight: FontWeight.w700,
-              color: AppColors.cream,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: AppColors.goldInk),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: AppTypography.body(
+                size: 18,
+                weight: FontWeight.w700,
+                color: AppColors.cream,
+              ),
             ),
-          ),
-          Text(
-            label,
-            style: AppTypography.body(size: 13, color: AppColors.muted),
-          ),
-        ],
+            Text(
+              label,
+              style: AppTypography.body(size: 13, color: AppColors.muted),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3553,7 +4545,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   : IconButton(
                       key: const Key('chat_block_user'),
                       tooltip: 'Kullanıcıyı engelle',
-                      icon: Icon(PhosphorIconsRegular.prohibit, color: AppColors.goldInk),
+                      icon: Icon(
+                        PhosphorIconsRegular.prohibit,
+                        color: AppColors.goldInk,
+                      ),
                       onPressed: _confirmBlock,
                     ),
             ),
@@ -3642,13 +4637,229 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       foregroundColor: AppColors.onGold,
                       minimumSize: const Size.square(44),
                     ),
-                    icon: const Icon(PhosphorIconsFill.paperPlaneRight, size: 20),
+                    icon: const Icon(
+                      PhosphorIconsFill.paperPlaneRight,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Profil ızgarası → Reels oynatıcısı ──────────────────────────────────────
+
+/// 3 sütunlu gönderi ızgarası (profil gönderileri ve Kaydedilenler). Bir
+/// kutucuğa dokunmak Reels oynatıcısını o gönderiden başlatır.
+class _PostGrid extends StatelessWidget {
+  const _PostGrid({required this.posts, this.onChanged});
+
+  final List<FeedPost> posts;
+
+  /// Oynatıcıda beğeni/silme oldu → sahibi listeyi yeniden çeksin.
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+      ),
+      itemCount: posts.length,
+      itemBuilder: (ctx, i) {
+        final post = posts[i];
+        // `thumbnailUrl` zaten `thumbnail_url ?? media_url` — stüdyo
+        // gönderileri poster'ı `media_url`'e yazdığı için fallback
+        // ızgarayı dolduran şey (bkz. FeedPost.fromMap).
+        final thumb = post.thumbnailUrl;
+        return Semantics(
+          button: true,
+          label: post.reference.isEmpty ? 'Reels' : post.reference,
+          child: GestureDetector(
+            key: Key('profile_post_$i'),
+            behavior: HitTestBehavior.opaque,
+            // Dönüşte tazele: beğeni/silme/kayıttan çıkarma ızgaraya yansısın.
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      _PostReelsScreen(posts: posts, initialIndex: i),
+                ),
+              );
+              onChanged?.call();
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (thumb != null)
+                    Image.network(
+                      thumb,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, err, stack) =>
+                          ColoredBox(color: AppColors.goldFaint),
+                    )
+                  else
+                    ColoredBox(
+                      color: AppColors.goldFaint,
+                      child: Icon(
+                        PhosphorIconsRegular.filmSlate,
+                        color: AppColors.goldInk,
+                      ),
+                    ),
+                  // Onay bekleyen gönderi yalnız yazarına görünür
+                  // (`feed_select_visible`); "gönderim nerede" sorusunu
+                  // ızgarada yanıtlıyoruz.
+                  if (post.isPending)
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.goldSoft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            'İncelemede',
+                            style: AppTypography.body(
+                              size: 10,
+                              weight: FontWeight.w600,
+                              color: AppColors.onGold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Kendi profilinde "Kaydedilenler" sekmesi.
+class _SavedReelsGrid extends ConsumerWidget {
+  const _SavedReelsGrid();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(savedReelsProvider)
+        .when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              children: [
+                const Text(
+                  'Kaydedilenler yüklenemedi.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => ref.invalidate(savedReelsProvider),
+                  child: const Text('Tekrar dene'),
+                ),
+              ],
+            ),
+          ),
+          data: (posts) => posts.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.only(top: 40),
+                  child: _ProfileEmpty(
+                    illustration: true,
+                    title: 'Henüz kaydettiğin reels yok',
+                    message:
+                        'Reels’te yer imi simgesine dokunarak beğendiklerini buraya kaydet.',
+                  ),
+                )
+              : _PostGrid(
+                  posts: posts,
+                  onChanged: () => ref.invalidate(savedReelsProvider),
+                ),
+        );
+  }
+}
+
+/// Izgaradan açılan tam ekran Reels oynatıcısı (seçilen gönderiden başlar).
+class _PostReelsScreen extends StatelessWidget {
+  const _PostReelsScreen({required this.posts, required this.initialIndex});
+
+  final List<FeedPost> posts;
+  final int initialIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      // StackFit.expand + Positioned geri butonu: aksi halde Stack'in tek
+      // konumsuz çocuğu buton olur, Stack ona büzülür ve Reels sol üstte
+      // minik bir kutuya sıkışır (bkz. FeedScreen'deki aynı uyarı).
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          _ReelsView(posts: posts, initialPage: initialIndex),
+          // Sağ üst: sol üstte reel'in "Onay bekliyor" rozeti var.
+          Positioned(
+            right: 0,
+            top: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: IconButton(
+                  key: const Key('post_reels_back'),
+                  tooltip: 'Kapat',
+                  style: IconButton.styleFrom(backgroundColor: Colors.black38),
+                  icon: const Icon(PhosphorIconsRegular.x, color: Colors.white),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reels arasındaki sponsorlu sayfa. Görünüm (tam ekran medya, "Sponsorlu"
+/// etiketi, reklamveren CTA'sı) native factory'de çizilir — bkz. lib/data/ads.dart.
+/// Meal/tefsir/beğeni yok; kaydırınca normal reels gibi geçilir.
+class _ReelAdPage extends StatelessWidget {
+  const _ReelAdPage({super.key, required this.ad});
+  final NativeAd ad;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colors.black,
+      child: Semantics(
+        label: 'Sponsorlu içerik',
+        container: true,
+        // Reels gibi: alt menünün (HomeShell.extendBody) arkasına düşmesin.
+        child: SafeArea(child: AdWidget(ad: ad)),
       ),
     );
   }

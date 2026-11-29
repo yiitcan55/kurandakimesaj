@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -18,8 +19,6 @@ import '../../app/app_config.dart';
 import '../../app/feature_catalog.dart';
 import '../../data/backend_repositories.dart';
 import '../../data/repositories.dart';
-import '../../data/services.dart';
-import '../../data/widget_sync_service.dart';
 import '../../domain/models.dart';
 import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
@@ -28,10 +27,9 @@ import '../community/community_screens.dart' show CreatePostSheet;
 import '../daily_ayah/daily_ayah_screen.dart';
 import '../dhikr/dhikr_screens.dart';
 import '../prayer/prayer_screen.dart';
-import '../progress/progress_screens.dart';
-
-FeatureDef _feature(String route) =>
-    kFeatures.firstWhere((f) => f.route == route);
+import '../quran/quran_screens.dart' show SurahReaderScreen, surahsProvider;
+import 'continue_state.dart';
+import '../../domain/turkish_text.dart';
 
 /// 5 slotlu alt menü: Ana Sayfa · Reels · (+) Oluştur · Mesajlar · Profil.
 /// StatefulShellRoute.indexedStack ile her sekme kendi yığınını korur.
@@ -274,23 +272,16 @@ Future<void> showCreateSheet(BuildContext context) {
             _createItem(
               ctx,
               PhosphorIconsRegular.scan,
-              'Ayet Bul',
-              'Görselden ayeti bul',
+              'Meal ve Tefsir Bul',
+              'Videodan veya görselden ayeti bul',
               '/ayah-finder',
             ),
             _createItem(
               ctx,
               PhosphorIconsRegular.filmSlate,
               'Video Edit',
-              'Şablon + tilavet + meal',
+              'Ayet kartı · video',
               '/studio',
-            ),
-            _createItem(
-              ctx,
-              PhosphorIconsRegular.subtitles,
-              'Meal Düzenle',
-              'Videodaki tilavete meal altyazısı ekle',
-              '/meal-edit',
             ),
             _createItem(
               ctx,
@@ -362,19 +353,12 @@ Widget _createRow(IconData icon, String title, String sub) {
   );
 }
 
-/// Ana Sayfa — uygulamanın çekirdek döngüsünü ("Anla → Düşün → Paylaş")
-/// yansıtan üç bölüm: **Bugün** (vakit + hedef), **Günün Ayeti** (tek baskın
-/// hero + AI girişi), **Keşfet** (metin öncelikli kısayol satırları).
-///
-/// Eskiden burada 8 hücreli bir ikon-kutusu ızgarası vardı. Üç yapısal sorunu
-/// birden taşıyordu ve kaldırıldı:
-///  1. DESIGN.md'nin adıyla yasakladığı desen ("ikon-daire ızgarası yok"),
-///  2. 8 kısayolun 4'ü (namaz, zikir, kıble, günün ayeti) sayfanın üstüyle
-///     birebir mükerrerdi,
-///  3. `mainAxisExtent: 120` sabit hücre yüksekliğiydi; 1.15× yazı ölçeğinde
-///     360dp ekranda başlıklar 2 satıra sarınca aynı anda 7 hücre taşıyordu.
-/// Yerine gelen satırların sabit yüksekliği yoktur ve `FeatureDef.description`
-/// alanlarını gösterir (26 açıklama yazılıydı, hiçbir ekranda görünmüyordu).
+/// Ana Sayfa — sade, beş blok (kullanıcı mockup'ı, 2026-11-19):
+/// başlık + selamlama, vakit hapı, **Kaldığın Yerden Devam Et** (kullanıcının
+/// gerçekten açtığı özellikler), **Günün Ayeti** afişi, **Manevi Alanlar**
+/// (4 temel + Diğer) ve Reels'ten rastgele bir **topluluk paylaşımı**.
+/// Ana sayfa özellik listesi DEĞİLDİR — geri kalan her şey "Diğer" →
+/// Tüm Özellikler'de.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -382,146 +366,690 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Veri hazır oldukça telefon ana ekran widget'larını besle.
     _syncHomeWidgets(ref);
-    final greg = DateFormat('d MMMM yyyy', 'tr').format(DateTime.now());
-    final finder = _feature('/ayah-finder');
     return Scaffold(
-      // FAB `HomeShell`e değil, bu ekranın KENDİ `Scaffold`'una takılır —
-      // `HomeShell`/`BottomBar` build 3'ü bozan hatanın düzeltmesini taşıyor,
-      // oraya dokunulmaz.
-      //
-      // `heroTag` ZORUNLU: `FeedScreen`in FAB'ı (`feed_create_fab`) tag'siz ve
-      // `StatefulShellRoute.indexedStack` her iki dalı da ağaçta canlı tutuyor
-      // → iki tag'siz FAB "multiple heroes share the same tag" ile patlar.
-      // `.small` (40 px, dokunma hedefi 48): eski 56'lık FAB içeriğe göre iriydi.
-      floatingActionButton: FloatingActionButton.small(
-        key: const Key('home_ai_fab'),
-        heroTag: 'home_ayah_finder_fab',
-        tooltip: 'Ayet Bul',
-        onPressed: () => context.push('/ayah-finder'),
-        child: const Icon(PhosphorIconsFill.sparkle, size: 20),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       body: SafeArea(
         child: ListView(
-          // Alt boşluk 24 → 96: FAB son satırın üstünü örtmesin.
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            // Selamlama + sağ üstte soluk cami (dekoratif, dokunma almaz).
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Positioned(
-                  right: -24,
-                  top: -20,
-                  child: Illustration.mosqueHeader(width: 210),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 18),
-                    Text(
-                      'Selamünaleyküm',
-                      style: AppTypography.display(size: 38),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Hayırlı günler dileriz.',
-                      style: AppTypography.body(
-                        size: 16,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 34),
-                  ],
-                ),
-              ],
+            const _HomeHeader(),
+            const SizedBox(height: 18),
+            const _Greeting(),
+            const SizedBox(height: 16),
+            const _PrayerPill(),
+            const SizedBox(height: 24),
+            _SectionHead(
+              icon: PhosphorIconsRegular.stack,
+              title: 'Kaldığın Yerden Devam Et',
+              action: 'Tümüne Git',
+              onAction: () => context.push('/features'),
             ),
+            const SizedBox(height: 10),
+            const _ContinueRow(),
+            const SizedBox(height: 22),
+            const _DailyAyahBanner(),
+            const SizedBox(height: 24),
+            _SectionHead(
+              icon: PhosphorIconsRegular.squaresFour,
+              title: 'Manevi Alanlar',
+              action: 'Tümünü Gör',
+              onAction: () => context.push('/features'),
+            ),
+            const SizedBox(height: 10),
+            const _SpiritualAreas(),
+            const SizedBox(height: 24),
+            _SectionHead(
+              icon: PhosphorIconsRegular.usersThree,
+              title: 'Topluluktan Paylaşımlar',
+              action: 'Keşfet',
+              onAction: () => context.go('/feed'),
+            ),
+            const SizedBox(height: 10),
+            const _CommunityPreview(),
+          ],
+        ).animate().fadeIn(duration: AppDurations.normal),
+      ),
+    );
+  }
+}
 
-            // ── Bugün ────────────────────────────────────────────────────
-            const SectionLabel(title: 'Bugün', eyebrow: 'VAKİT'),
-            const SizedBox(height: 12),
-            _HomeRow(
-              icon: PhosphorIconsRegular.calendarBlank,
-              title: WidgetSyncService.hijriToday(),
-              subtitle: greg,
-              onTap: () => context.push('/holy-days'),
-            ),
-            const SizedBox(height: 10),
-            const _PrayerStrip(),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _HomeRow(
-                    icon: PhosphorIconsFill.compass,
-                    title: 'Kıble',
-                    trailing: const SizedBox.shrink(),
-                    onTap: () => context.push('/qibla'),
+/// Uygulama adı + sağ üstte soluk cami silüeti (CC0, bkz. assets/CREDITS.md).
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          right: 30,
+          top: -6,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              // Alt kenar zemine erir; silüet kesik görünmez.
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.transparent],
+                  stops: [0.5, 1],
+                ).createShader(r),
+                child: SvgPicture.asset(
+                  'assets/illustrations/mosque_skyline.svg',
+                  width: 190,
+                  colorFilter: ColorFilter.mode(
+                    AppColors.gold.withValues(alpha: 0.13),
+                    BlendMode.srcIn,
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 18),
+                  Text(
+                    "Kur'an'da ki Mesaj",
+                    style: AppTypography.display(size: 32),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Günün güzelliklerini birlikte keşfedelim.',
+                    style: AppTypography.body(
+                      size: 13.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: IconButton(
+                tooltip: 'Özellik ara',
+                onPressed: () => context.push('/features'),
+                icon: Icon(
+                  PhosphorIconsRegular.magnifyingGlass,
+                  size: 24,
+                  color: AppColors.cream,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Greeting extends StatelessWidget {
+  const _Greeting();
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Selamünaleyküm',
+                      style: AppTypography.display(size: 26),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    PhosphorIconsRegular.leaf,
+                    size: 20,
+                    color: AppColors.gold,
+                  ),
+                ],
+              ),
+              Text(
+                'Hayırlı günler dileriz.',
+                style: AppTypography.body(size: 13.5, color: AppColors.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              DateFormat('d MMMM yyyy', 'tr').format(now),
+              style: AppTypography.body(size: 13.5, color: AppColors.cream2),
+            ),
+            Text(
+              DateFormat('EEEE', 'tr').format(now),
+              style: AppTypography.body(size: 13.5, color: AppColors.muted),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Sıradaki vakit + kalan süre hapı → Namaz Vakitleri.
+class _PrayerPill extends ConsumerStatefulWidget {
+  const _PrayerPill();
+  @override
+  ConsumerState<_PrayerPill> createState() => _PrayerPillState();
+}
+
+class _PrayerPillState extends ConsumerState<_PrayerPill> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Dakika çözünürlüğü yeter; saniyelik yeniden çizim gereksiz.
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final next = ref.watch(prayerControllerProvider).value?.nextAfter(now);
+    final strong = AppTypography.body(
+      size: 15,
+      weight: FontWeight.w700,
+      color: AppColors.goldInk,
+    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final plain = AppTypography.body(size: 14.5, color: AppColors.cream);
+
+    final List<Widget> content;
+    if (next == null) {
+      content = [Text('Namaz vakitleri', style: plain)];
+    } else {
+      final r = next.time.difference(now);
+      final left = r.inHours > 0
+          ? '${r.inHours} sa ${r.inMinutes % 60} dk'
+          : '${r.inMinutes % 60} dk';
+      content = [
+        Text.rich(
+          TextSpan(
+            text: '${next.name}: ',
+            children: [
+              TextSpan(
+                text: DateFormat('HH:mm').format(next.time),
+                style: strong,
+              ),
+            ],
+          ),
+          style: plain,
+        ),
+        Container(
+          width: 1,
+          height: 20,
+          margin: const EdgeInsets.symmetric(horizontal: 14),
+          color: AppColors.line,
+        ),
+        Icon(PhosphorIconsRegular.clock, size: 18, color: AppColors.goldInk),
+        const SizedBox(width: 6),
+        Text.rich(
+          TextSpan(
+            text: 'Kalan süre: ',
+            children: [TextSpan(text: left, style: strong)],
+          ),
+          style: plain,
+        ),
+      ];
+    }
+
+    return Material(
+      color: AppColors.goldFaint,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => context.push('/prayer'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  PhosphorIconsRegular.moonStars,
+                  size: 22,
+                  color: AppColors.gold,
                 ),
                 const SizedBox(width: 10),
+                // Büyük yazı ölçeğinde satır kırılmaz, orantılı küçülür.
                 Expanded(
-                  child: _HomeRow(
-                    icon: PhosphorIconsRegular.mosque,
-                    title: 'En Yakın Cami',
-                    trailing: const SizedBox.shrink(),
-                    onTap: () => context.push('/mosque'),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(children: content),
                   ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  PhosphorIconsRegular.caretRight,
+                  size: 18,
+                  color: AppColors.cream2,
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            const _ReadingGoalCard(),
-            const SizedBox(height: 10),
-            const _HomeStats(),
-            const SizedBox(height: 28),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-            // ── Ayet ─────────────────────────────────────────────────────
-            const SectionLabel(
-              title: 'Günün Ayeti',
-              eyebrow: 'ANLA · DÜŞÜN · PAYLAŞ',
-            ),
-            const SizedBox(height: 12),
-            const _DailyAyahHero(),
-            const SizedBox(height: 10),
-            // Bölümün mantıklı devamı: kullanıcı bir ayet GÖRDÜ → elindeki
-            // görselden/bağlantıdan onu bulsun. Alt bardaki altın FAB ve
-            // "Ayet Bul" sheet öğesiyle yarışmaz, onları tamamlar — yeni
-            // yetenek değil, var olanın tek belirgin girişi.
-            _HomeRow(
-              icon: finder.icon,
-              title: finder.title,
-              subtitle: finder.description,
-              onTap: () => context.push(finder.route),
-            ),
-            const SizedBox(height: 28),
+/// Bölüm başlığı: ikon + serif başlık + sağda küçük metin bağlantısı.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({
+    required this.icon,
+    required this.title,
+    required this.action,
+    required this.onAction,
+  });
+  final IconData icon;
+  final String title;
+  final String action;
+  final VoidCallback onAction;
 
-            // ── Keşfet ───────────────────────────────────────────────────
-            const SectionLabel(title: 'Keşfet', eyebrow: 'KISAYOLLAR'),
-            const SizedBox(height: 12),
-            // Kademeli ızgara animasyonu (delay + scale(spring) + slideY)
-            // slop hissinin parçasıydı; blok tek ve sakin bir fade ile girer.
-            Column(
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 21, color: AppColors.gold),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.display(size: 21),
+          ),
+        ),
+        TextButton(
+          onPressed: onAction,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.cream2,
+            minimumSize: const Size(44, 44),
+            padding: const EdgeInsets.only(left: 8),
+            textStyle: AppTypography.body(size: 13, weight: FontWeight.w500),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(action),
+              const SizedBox(width: 2),
+              const Icon(PhosphorIconsRegular.caretRight, size: 15),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Kaldığın Yerden Devam Et ────────────────────────────────────────────────
+
+/// Kullanıcının son açtığı özellikler (router kaydeder, bkz. continue_state).
+/// Hiç kullanım yoksa Kur'an + Zikir "başla" kartları gösterilir.
+class _ContinueRow extends ConsumerWidget {
+  const _ContinueRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recents = ref.watch(recentFeaturesProvider);
+    final reading = ref.watch(lastReadingProvider);
+    final known = {for (final f in kFeatures) f.route: f};
+    final routes = <String>[
+      if (reading != null && !recents.contains('/quran')) '/quran',
+      ...recents.where(known.containsKey),
+    ];
+    // En az iki kart: eksikse Kur'an + Zikir "başla" kartlarıyla tamamla.
+    for (final d in ['/quran', '/dhikr']) {
+      if (routes.length < 2 && !routes.contains(d)) routes.add(d);
+    }
+
+    final cards = [
+      for (final r in routes.take(4))
+        if (r == '/quran' && reading != null)
+          _QuranContinueCard(reading: reading)
+        else if (r == '/dhikr' && recents.contains('/dhikr'))
+          const _DhikrContinueCard()
+        else
+          _ContinueCard(
+            leading: _featureGlyph(known[r]!),
+            title: known[r]!.title,
+            subtitle: known[r]!.description,
+            onTap: () => context.push(r),
+          ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // %62 genişlik: sonraki kart kenardan görünür → kaydırılabilir olduğu belli.
+        final w = c.maxWidth * 0.62;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final f in kQuickActionRoutes.map(_feature))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _HomeRow(
-                      icon: f.icon,
-                      title: f.title,
-                      subtitle: f.description,
-                      onTap: () => context.push(f.route),
-                    ),
-                  ),
-                _HomeRow(
-                  icon: PhosphorIconsRegular.squaresFour,
-                  title: 'Tüm Özellikler',
-                  subtitle:
-                      '${kFeatures.length} özelliğin tamamı, modüllere ayrılmış.',
-                  onTap: () => context.push('/features'),
-                ),
+                for (final (i, card) in cards.indexed) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  SizedBox(width: w, child: card),
+                ],
               ],
-            ).animate().fadeIn(duration: AppDurations.normal),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+Widget _featureGlyph(FeatureDef f) => f.route == '/dhikr'
+    ? TasbihIcon(size: 28, color: AppColors.gold)
+    : Icon(f.icon, size: 28, color: AppColors.gold);
+
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.trailing,
+    this.progress,
+    this.progressLabel,
+  });
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+  final double? progress;
+  final String? progressLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          size: 14,
+                          weight: FontWeight.w700,
+                          color: AppColors.cream,
+                        ),
+                      ),
+                    ),
+                    ?trailing,
+                  ],
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(size: 12, color: AppColors.muted),
+                ),
+                if (progress != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 5,
+                            backgroundColor: AppColors.goldFaint,
+                            color: AppColors.gold,
+                          ),
+                        ),
+                      ),
+                      if (progressLabel != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          progressLabel!,
+                          style: AppTypography.body(
+                            size: 11,
+                            weight: FontWeight.w600,
+                            color: AppColors.cream2,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuranContinueCard extends ConsumerWidget {
+  const _QuranContinueCard({required this.reading});
+  final LastReading reading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _ContinueCard(
+      leading: Icon(
+        PhosphorIconsRegular.bookOpen,
+        size: 28,
+        color: AppColors.gold,
+      ),
+      title: "Kur'an Okuma",
+      subtitle: '${reading.surahName} Suresi · ${reading.ayah}. Ayet',
+      trailing: Icon(
+        PhosphorIconsFill.playCircle,
+        size: 24,
+        color: AppColors.gold,
+      ),
+      progress: reading.progress,
+      progressLabel: '%${(reading.progress * 100).round()}',
+      onTap: () async {
+        final surahs = await ref.read(surahsProvider.future);
+        final s = surahs.where((x) => x.number == reading.surah).firstOrNull;
+        if (s == null || !context.mounted) return;
+        await Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                SurahReaderScreen(surah: s, initialAyah: reading.ayah),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DhikrContinueCard extends ConsumerWidget {
+  const _DhikrContinueCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(dhikrControllerProvider);
+    return _ContinueCard(
+      leading: TasbihIcon(size: 28, color: AppColors.gold),
+      title: 'Zikir Sayacı',
+      subtitle: s.preset.label,
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: AppColors.goldFaint,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          '${s.inCycle} / ${s.preset.target}',
+          style: AppTypography.body(
+            size: 11,
+            weight: FontWeight.w700,
+            color: AppColors.goldInk,
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
+      ),
+      progress: s.inCycle / s.preset.target,
+      onTap: () => context.push('/dhikr'),
+    );
+  }
+}
+
+// ── Günün Ayeti ─────────────────────────────────────────────────────────────
+
+/// Fotoğraflı afiş (Unsplash, bkz. assets/CREDITS.md) → Günün Ayeti ekranı.
+class _DailyAyahBanner extends ConsumerWidget {
+  const _DailyAyahBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(dailyAyahProvider).value;
+    final meal = data?.$1.meal;
+    final reference = data == null
+        ? null
+        : '${data.$2?.nameTr ?? 'Sure'} Suresi · ${data.$1.numberInSurah}';
+    return Semantics(
+      button: true,
+      label: 'Günün ayeti',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/daily_ayah.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.7, 0),
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xF5143A10),
+                      Color(0xD91F5E1A),
+                      Color(0x1A1F5E1A),
+                    ],
+                    stops: [0, 0.5, 1],
+                  ),
+                ),
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 170),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                child: FractionallySizedBox(
+                  widthFactor: 0.68,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              PhosphorIconsRegular.bookOpen,
+                              size: 14,
+                              color: AppColors.goldInk,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Günün Ayeti',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.body(
+                                  size: 12,
+                                  weight: FontWeight.w600,
+                                  color: AppColors.goldInk,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        meal == null ? 'Günün ayeti hazırlanıyor…' : '“$meal”',
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.display(
+                          size: 20,
+                          color: Colors.white,
+                        ).copyWith(height: 1.2),
+                      ),
+                      if (reference != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          reference,
+                          style: AppTypography.body(
+                            size: 12,
+                            color: const Color(0xD9FFFFFF),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: () => context.push('/daily-ayah')),
+              ),
+            ),
           ],
         ),
       ),
@@ -529,75 +1057,270 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Ana sayfa satırı: beyaz kart, solda yeşil tonlu ikon kutusu, başlık + açıklama.
-///
-/// [AppCard]'ın gradyanı burada BİLİNÇLİ kullanılmaz — sayfada tek baskın
-/// yüzey Günün Ayeti hero'su olsun diye satırlar yalnızca hairline kenarlıkla
-/// çizilir (görsel ağırlık farkı). Sabit yükseklik de yoktur: doğal yükseklik
-/// 16+16 dolgu + max(ikon 20, başlık ~23) ≈ 52px (≥44px dokunma hedefi) ve
-/// yazı ölçeği büyüdükçe satır içerikle birlikte uzar, taşmaz.
-class _HomeRow extends StatelessWidget {
-  const _HomeRow({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-    this.trailing,
-  });
+// ── Manevi Alanlar ──────────────────────────────────────────────────────────
 
-  final IconData icon;
-  final String title;
+class _SpiritualAreas extends StatelessWidget {
+  const _SpiritualAreas();
 
-  /// Genelde [FeatureDef.description].
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  /// Verilmezse chevron çizilir. Dar (yarım genişlik) satırlarda
-  /// `SizedBox.shrink()` geçilerek metne yer bırakılır.
-  final Widget? trailing;
+  static const _items = [
+    ('Kur\'an', '/quran', PhosphorIconsRegular.bookOpen),
+    ('Zikir', '/dhikr', null),
+    ('Kıble', '/qibla', PhosphorIconsRegular.compass),
+    ('Camiler', '/mosque', PhosphorIconsRegular.mosque),
+    ('Diğer', '/features', PhosphorIconsRegular.squaresFour),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      child: Row(
-        children: [
-          IconTile(icon: icon, size: 42, iconSize: 21),
-          const SizedBox(width: 14),
+    return Row(
+      children: [
+        for (final (i, (label, route, icon)) in _items.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.body(
-                    size: 16.5,
-                    weight: FontWeight.w600,
-                    color: AppColors.cream,
+            child: Material(
+              color: AppColors.emerald900,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: AppColors.line, width: 1.2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.push(route),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      if (icon == null)
+                        TasbihIcon(size: 26, color: AppColors.gold)
+                      else
+                        Icon(icon, size: 26, color: AppColors.gold),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: AppTypography.body(
+                            size: 12.5,
+                            weight: FontWeight.w600,
+                            color: AppColors.cream,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (subtitle != null)
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ── Topluluktan Paylaşımlar ─────────────────────────────────────────────────
+
+/// Reels'ten rastgele bir onaylı paylaşım. Akış yenilenince yeniden seçilir.
+final _homePostProvider = Provider<FeedPost?>((ref) {
+  final posts = ref.watch(cloudReelsProvider).value ?? const <FeedPost>[];
+  final approved = posts.where((p) => p.status == 'approved').toList();
+  if (approved.isEmpty) return null;
+  return approved[Random().nextInt(approved.length)];
+});
+
+class _CommunityPreview extends ConsumerWidget {
+  const _CommunityPreview();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final post = ref.watch(_homePostProvider);
+    if (post == null) {
+      return AppCard(
+        onTap: () => context.go('/feed'),
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const IconTile(
+              icon: PhosphorIconsRegular.filmSlate,
+              size: 42,
+              iconSize: 21,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle!,
+                    "Reels'i keşfet",
                     style: AppTypography.body(
-                      size: 13.5,
+                      size: 15,
+                      weight: FontWeight.w600,
+                      color: AppColors.cream,
+                    ),
+                  ),
+                  Text(
+                    'Topluluğun paylaştığı ayetleri izle.',
+                    style: AppTypography.body(
+                      size: 12.5,
                       color: AppColors.muted,
                     ),
                   ),
-              ],
+                ],
+              ),
+            ),
+            Icon(
+              PhosphorIconsRegular.caretRight,
+              size: 18,
+              color: AppColors.cream2,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final text = post.caption.isNotEmpty ? post.caption : post.meal;
+    final name = post.authorName.trim();
+    final muted = AppTypography.body(size: 12.5, color: AppColors.cream2);
+    return AppCard(
+      onTap: () => context.go('/feed'),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: AppColors.goldFaint,
+                child: Text(
+                  name.isEmpty ? '?' : trUpper(name.characters.first),
+                  style: AppTypography.body(
+                    size: 15,
+                    weight: FontWeight.w700,
+                    color: AppColors.goldInk,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? 'Topluluk' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        size: 14,
+                        weight: FontWeight.w700,
+                        color: AppColors.cream,
+                      ),
+                    ),
+                    Text(
+                      post.reference,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        size: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (text.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.body(size: 14, color: AppColors.cream),
+            ),
+          ],
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 120,
+              width: double.infinity,
+              child: post.thumbnailUrl == null
+                  ? _ArabicPreview(post.arabic)
+                  : Image.network(
+                      post.thumbnailUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _ArabicPreview(post.arabic),
+                    ),
             ),
           ),
-          trailing ??
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(
+                PhosphorIconsRegular.heart,
+                size: 19,
+                color: AppColors.cream2,
+              ),
+              const SizedBox(width: 4),
+              Text('${post.likeCount}', style: muted),
+              const SizedBox(width: 16),
+              Icon(
+                PhosphorIconsRegular.chatCircle,
+                size: 19,
+                color: AppColors.cream2,
+              ),
+              const SizedBox(width: 4),
+              Text('${post.commentCount}', style: muted),
+              const Spacer(),
+              Text(
+                "Reels'te izle",
+                style: AppTypography.body(
+                  size: 12.5,
+                  weight: FontWeight.w600,
+                  color: AppColors.goldInk,
+                ),
+              ),
               Icon(
                 PhosphorIconsRegular.caretRight,
-                color: AppColors.cream2,
-                size: 20,
+                size: 15,
+                color: AppColors.goldInk,
               ),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+class _ArabicPreview extends StatelessWidget {
+  const _ArabicPreview(this.arabic);
+  final String arabic;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.goldFaint,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Text(
+            arabic,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: arabicStyle(size: 20),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Namaz + günün ayeti verisi hazır oldukça telefon ana ekran widget'larını
@@ -617,374 +1340,6 @@ void _syncHomeWidgets(WidgetRef ref) {
   if (day != null) sync.syncPrayer(day);
   final ayah = ref.read(dailyAyahProvider).value;
   if (ayah != null) sync.syncAyah(ayah.$1, ayah.$2);
-}
-
-/// Günün ayeti hero kartı — gerçek seed verisinden (deterministik).
-class _DailyAyahHero extends ConsumerWidget {
-  const _DailyAyahHero();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(dailyAyahProvider);
-    return HeroCard(
-      child: async.when(
-        // Spinner yerine hero içeriğinin yerleşimini taklit eden shimmer
-        // iskeleti — uygulama genelindeki yükleme diliyle tutarlı.
-        loading: () => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            ShimmerSkeleton(height: 22, width: 160),
-            SizedBox(height: 14),
-            ShimmerSkeleton(height: 14),
-            SizedBox(height: 8),
-            ShimmerSkeleton(height: 14, width: 220),
-          ],
-        ),
-        error: (_, _) => Text(
-          'Günün ayeti yüklenemedi.',
-          style: AppTypography.body(color: AppColors.muted),
-        ),
-        data: (data) {
-          if (data == null) {
-            return Text('Günün ayeti', style: AppTypography.display(size: 22));
-          }
-          final (ayah, surah) = data;
-          final ref0 = '${surah?.nameTr ?? 'Sure'}, ${ayah.numberInSurah}';
-          final shareText = '${ayah.meal}\n($ref0)\n\nKur\'an\'da ki Mesaj';
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Başlık artık bölüm etiketinde ("Günün Ayeti") — hero içinde
-              // tekrarlanmıyor. Arapça, elle RTL kurmak yerine paylaşılan
-              // AyetFrame ile render edilir (RTL + Amiri Quran garanti).
-              AyetFrame(arabic: ayah.arabic, fontSize: 24),
-              const SizedBox(height: 12),
-              Text(
-                ayah.meal,
-                style: AppTypography.body(size: 15, color: AppColors.cream),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                ref0,
-                style: AppTypography.body(size: 12.5, color: AppColors.goldInk),
-              ),
-              const SizedBox(height: 8),
-              AyetActionBar(
-                onUnderstand: () => context.push('/daily-ayah'),
-                onReflect: () => showReflectionSheet(
-                  context,
-                  reference: ref0,
-                  onSave: (note) async {
-                    await ref
-                        .read(collectionsRepositoryProvider)
-                        .add(
-                          reference: ref0,
-                          arabic: ayah.arabic,
-                          meal: ayah.meal,
-                          note: note.isEmpty ? null : note,
-                        );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          note.isEmpty
-                              ? 'Koleksiyona kaydedildi.'
-                              : 'Düşüncen kaydedildi.',
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                onShare: () => ref
-                    .read(shareServiceProvider)
-                    .shareText(shareText, subject: 'Günün Ayeti'),
-              ),
-            ],
-          );
-        },
-      ),
-    ).animate().fadeIn(duration: AppDurations.normal);
-  }
-}
-
-/// Ana sayfa istatistik kartları — bugünkü zikir + tamamlanan cüz.
-class _HomeStats extends ConsumerWidget {
-  const _HomeStats();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final dhikr = ref.watch(dhikrDayTotalProvider(today)).value ?? 0;
-    final juzDone =
-        ref.watch(juzListProvider).value?.where((j) => j.completed).length ?? 0;
-    return Row(
-      children: [
-        Expanded(
-          child: _StreakCard(
-            icon: PhosphorIconsBold.circleNotch,
-            value: juzDone,
-            label: 'Tamamlanan cüz',
-            onTap: () => context.push('/juz-tracker'),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _StreakCard(
-            icon: PhosphorIconsRegular.fingerprint,
-            value: dhikr,
-            label: 'Bugünkü zikir',
-            onTap: () => context.push('/dhikr'),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Günlük okuma hedefi + streak kartı.
-class _ReadingGoalCard extends StatefulWidget {
-  const _ReadingGoalCard();
-
-  @override
-  State<_ReadingGoalCard> createState() => _ReadingGoalCardState();
-}
-
-class _ReadingGoalCardState extends State<_ReadingGoalCard> {
-  int _goal = 2;
-  int _today = 0;
-  int _streak = 0;
-  bool _loaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final goal = await ReadingGoalService.getDailyGoal();
-    final today = await ReadingGoalService.getTodayRead();
-    final streak = await ReadingGoalService.getStreak();
-    if (mounted) {
-      setState(() {
-        _goal = goal;
-        _today = today;
-        _streak = streak;
-        _loaded = true;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Yüklenene kadar `SizedBox.shrink()` dönüyordu: kart ilk karede yok,
-    // ikinci karede ~98px → altındaki her şey aşağı ZIPLIYORDU. Aynı kap +
-    // aynı yükseklikte shimmer iskeleti yer tutar (satır 24 + 10 + bar 8 +
-    // 6 + 18 = 66 + 32 dolgu = 98px, gerçek kartla birebir).
-    if (!_loaded) {
-      return Card(
-        margin: EdgeInsets.zero,
-        child: const Padding(
-          padding: EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ShimmerSkeleton(height: 24, width: 160),
-              SizedBox(height: 10),
-              ShimmerSkeleton(height: 8),
-              SizedBox(height: 6),
-              ShimmerSkeleton(height: 18, width: 110),
-            ],
-          ),
-        ),
-      );
-    }
-    final progress = (_today / _goal).clamp(0.0, 1.0);
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          children: [
-            const Positioned(
-              right: -8,
-              bottom: -10,
-              child: Illustration.quranOpen(width: 140),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        PhosphorIconsFill.flame,
-                        color: AppColors.goldInk,
-                        size: 26,
-                      ),
-                      const SizedBox(width: 8),
-                      // Expanded (eski `Spacer`+serbest Text değil): büyük yazı
-                      // ölçeğinde iki etiket 288px'lik kart genişliğini aşıyor ve
-                      // satır yatayda taşıyordu. Sağdaki sayaç doğal genişliğini
-                      // korur, soldaki etiket kalan yere sarar.
-                      Expanded(
-                        child: Text(
-                          '$_streak gün streak',
-                          style: AppTypography.body(
-                            size: 17,
-                            weight: FontWeight.w700,
-                            color: AppColors.cream,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '$_today/$_goal sayfa',
-                        style: AppTypography.body(
-                          size: 13,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    // Sayaçlarla aynı dilde: bar 0'dan değerine yumuşak dolar, snap'lemez.
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: progress),
-                      duration: AppDurations.slow,
-                      curve: AppDurations.easeOut,
-                      builder: (_, value, _) => LinearProgressIndicator(
-                        value: value,
-                        minHeight: 10,
-                        backgroundColor: const Color(0xFFE6EDE3),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          progress >= 1.0 ? AppColors.success : AppColors.gold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _today >= _goal
-                        ? 'Hedef tamamlandı!'
-                        : '${_goal - _today} sayfa kaldı',
-                    style: AppTypography.body(size: 14, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ).animate().fadeIn(duration: AppDurations.normal);
-  }
-}
-
-class _PrayerStrip extends ConsumerStatefulWidget {
-  const _PrayerStrip();
-  @override
-  ConsumerState<_PrayerStrip> createState() => _PrayerStripState();
-}
-
-class _PrayerStripState extends ConsumerState<_PrayerStrip> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dayAsync = ref.watch(prayerControllerProvider);
-    final now = DateTime.now();
-    String label = 'Namaz vakitleri';
-    String countdown = '—';
-    final next = dayAsync.value?.nextAfter(now);
-    if (next != null) {
-      label = 'Sıradaki: ${next.name}';
-      final r = next.time.difference(now);
-      countdown =
-          '${r.inHours}:${(r.inMinutes % 60).toString().padLeft(2, '0')}:${(r.inSeconds % 60).toString().padLeft(2, '0')}';
-    }
-    return _HomeRow(
-      icon: PhosphorIconsFill.clock,
-      title: label,
-      onTap: () => context.push('/prayer'),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppColors.goldFaint,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          countdown,
-          style: AppTypography.body(
-            size: 15,
-            weight: FontWeight.w700,
-            color: AppColors.goldInk,
-          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-        ),
-      ),
-    );
-  }
-}
-
-class _StreakCard extends StatelessWidget {
-  const _StreakCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.onTap,
-  });
-  final IconData icon;
-  final int value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.goldInk, size: 26),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedCounter(
-                  value: value,
-                  style: AppTypography.body(
-                    size: 18,
-                    weight: FontWeight.w700,
-                    color: AppColors.cream,
-                  ),
-                ),
-                Text(
-                  label,
-                  style: AppTypography.body(size: 13.5, color: AppColors.muted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Supabase profil verisi — oturum yoksa null döner.
@@ -1152,22 +1507,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 }
 
 /// Tüm Özellikler kataloğu — kategorili, `kFeatures`'ın tamamı (26 özellik).
-class FeaturesCatalogScreen extends StatelessWidget {
+class FeaturesCatalogScreen extends StatefulWidget {
   const FeaturesCatalogScreen({super.key});
 
   @override
+  State<FeaturesCatalogScreen> createState() => _FeaturesCatalogScreenState();
+}
+
+class _FeaturesCatalogScreenState extends State<FeaturesCatalogScreen> {
+  String _q = '';
+
+  @override
   Widget build(BuildContext context) {
+    bool match(FeatureDef f) =>
+        _q.isEmpty ||
+        trSearchKey('${f.title} ${f.description}').contains(trSearchKey(_q));
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const AppHeader(title: 'Tüm Özellikler'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: TextField(
+                onChanged: (v) => setState(() => _q = v.trim()),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Özellik ara',
+                  prefixIcon: const Icon(
+                    PhosphorIconsRegular.magnifyingGlass,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                 children: [
-                  for (final cat in FeatureCategory.values) ...[
+                  for (final cat in FeatureCategory.values.where(
+                    (c) => kFeatures.any((f) => f.category == c && match(f)),
+                  )) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
@@ -1187,7 +1569,7 @@ class FeaturesCatalogScreen extends StatelessWidget {
                           children: [
                             for (final (i, f)
                                 in kFeatures
-                                    .where((f) => f.category == cat)
+                                    .where((f) => f.category == cat && match(f))
                                     .indexed)
                               SizedBox(
                                     width: w,

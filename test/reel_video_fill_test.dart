@@ -1,5 +1,5 @@
-// Reels video yerleşimi: dikey video üste yaslanır (alt boşlukta bulanık
-// kopya), yatay/kısa video ortalanır (üst+alt bulanık).
+// Reels video yerleşimi (Instagram gibi): her video dikeyde ortalanır,
+// üstte ve altta aynı videonun bulanık kopyası eşit kalır.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,10 +8,10 @@ import 'package:kurandakimesaj/features/community/community_screens.dart';
 void main() {
   const phone = Size(360, 800);
 
-  test('9:16 dikey video üste yaslanır', () {
+  test('9:16 dikey video da ortalanır', () {
     expect(
       VideoFillLayout.alignmentFor(aspectRatio: 9 / 16, screen: phone),
-      Alignment.topCenter,
+      Alignment.center,
     );
   });
 

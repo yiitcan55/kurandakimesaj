@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:kurandakimesaj/features/community/community_screens.dart';
-import 'package:kurandakimesaj/features/meal_edit/meal_publish_sheet.dart';
 import 'package:kurandakimesaj/features/studio/studio_screens.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -16,7 +15,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 /// `image_picker`'ın gerçek platform kanalına dokunmadan `CreatePostSheet._pickVideo`
 /// yolunu tetiklemek için sahte platform — mockito/kod üretimi gerektirmez,
 /// paketin kendi `MockPlatformInterfaceMixin`'i token doğrulamasını atlar.
-class _FakeImagePickerPlatform extends ImagePickerPlatform with MockPlatformInterfaceMixin {
+class _FakeImagePickerPlatform extends ImagePickerPlatform
+    with MockPlatformInterfaceMixin {
   _FakeImagePickerPlatform(this._path);
   final String _path;
 
@@ -26,6 +26,21 @@ class _FakeImagePickerPlatform extends ImagePickerPlatform with MockPlatformInte
     CameraDevice preferredCameraDevice = CameraDevice.rear,
     Duration? maxDuration,
   }) async => XFile(_path);
+}
+
+/// Etiket (1–3) zorunlu — telif kuralını sınayan testlerde önce bir etiket seç.
+Future<void> _pickTag(WidgetTester tester) async {
+  // Etiket menüsü kapalı başlar.
+  final toggle = find.byKey(const Key('reel_tag_picker_toggle'));
+  await tester.ensureVisible(toggle);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(toggle);
+  await tester.pump(const Duration(milliseconds: 400));
+  final chip = find.byKey(const Key('reel_tag_sabir'));
+  await tester.ensureVisible(chip);
+  await tester.pump(const Duration(milliseconds: 800));
+  await tester.tap(chip);
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<void> _pickVideo(WidgetTester tester) async {
@@ -43,7 +58,9 @@ void main() {
       // varsayılan küçük test yüzeyinde alt taraftaki onay kutusu/buton hiç
       // MOUNT edilmez. Yüzeyi tüm form + 9:16 önizlemeyi kapsayacak kadar
       // büyütmek, gerçek bir telefon ekranının yaptığını taklit eder.
-      await tester.binding.setSurfaceSize(const Size(400, 2500));
+      await tester.binding.setSurfaceSize(
+        const Size(400, 3400),
+      ); // etiket menüsü açılınca form uzar
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
@@ -61,6 +78,7 @@ void main() {
         ),
       );
 
+      await _pickTag(tester);
       expect(publishButton().onPressed, isNull);
       expect(find.byKey(const Key('studio_rights_hint')), findsOneWidget);
 
@@ -91,7 +109,7 @@ void main() {
       // Sheet normalde gerçek bir telefon boyunda açılır; test yüzeyinin
       // varsayılan (küçük) yüksekliği video önizlemesiyle birlikte taşırır —
       // bu ürün hatası değil, test yüzeyi darlığı.
-      await tester.binding.setSurfaceSize(const Size(400, 1000));
+      await tester.binding.setSurfaceSize(const Size(400, 1500));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
@@ -102,9 +120,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await _pickVideo(tester);
+      await _pickTag(tester);
 
-      FilledButton publishButton() =>
-          tester.widget<FilledButton>(find.byKey(const Key('create_post_publish')));
+      FilledButton publishButton() => tester.widget<FilledButton>(
+        find.byKey(const Key('create_post_publish')),
+      );
 
       // Medya seçili ama telif onayı yok → hâlâ kilitli.
       expect(publishButton().onPressed, isNull);
@@ -140,7 +160,7 @@ void main() {
       ImagePickerPlatform.instance = _FakeImagePickerPlatform(big.path);
       addTearDown(() => ImagePickerPlatform.instance = original);
 
-      await tester.binding.setSurfaceSize(const Size(400, 1000));
+      await tester.binding.setSurfaceSize(const Size(400, 1500));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
@@ -159,51 +179,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<FilledButton>(
-              find.byKey(const Key('create_post_publish')),
-            )
+            .widget<FilledButton>(find.byKey(const Key('create_post_publish')))
             .onPressed,
         isNull,
       );
-    },
-  );
-
-  testWidgets(
-    'MealPublishSheet: telif onayı işaretsizken Reels\'e Yayınla devre dışı, '
-    'işaretlenince etkin (üçüncü yayın yolu, AYNI kural)',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(400, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                key: const Key('open_meal_sheet'),
-                onPressed: () =>
-                    showMealPublishSheet(context, onPublish: (_) async {}),
-                child: const Text('aç'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.byKey(const Key('open_meal_sheet')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-
-      FilledButton publishButton() => tester.widget<FilledButton>(
-        find.byKey(const Key('meal_publish_button')),
-      );
-
-      expect(publishButton().onPressed, isNull);
-      expect(find.byKey(const Key('meal_rights_hint')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('meal_rights_checkbox')));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(publishButton().onPressed, isNotNull);
-      expect(find.byKey(const Key('meal_rights_hint')), findsNothing);
     },
   );
 }

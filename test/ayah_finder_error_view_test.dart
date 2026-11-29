@@ -20,13 +20,17 @@ Future<void> _pump(WidgetTester tester, {AyahFinderResult? fixed}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        if (fixed != null) ayahFinderProvider.overrideWith(() => _FixedController(fixed)),
+        if (fixed != null)
+          ayahFinderProvider.overrideWith(() => _FixedController(fixed)),
       ],
       child: MaterialApp.router(
         routerConfig: GoRouter(
           initialLocation: '/ayah-finder',
           routes: [
-            GoRoute(path: '/ayah-finder', builder: (_, _) => const AyahFinderScreen()),
+            GoRoute(
+              path: '/ayah-finder',
+              builder: (_, _) => const AyahFinderScreen(),
+            ),
             GoRoute(
               path: '/meal-edit',
               builder: (_, _) => const Placeholder(key: Key('stub_meal_edit')),
@@ -58,9 +62,11 @@ void main() {
     'network': 'İnternete ulaşılamadı',
     'server_error': 'Sunucuda beklenmedik bir sorun oluştu',
     'bad_response': 'Sunucudan anlaşılmayan bir yanıt geldi',
-    'not_found': "Bu videoda Kur'an tilaveti bulunamadı. Ayet aralığını elle seçebilirsin.",
-    'ambiguous': 'Ayetler kesin belirlenemedi. Ayet aralığını elle seçebilirsin.',
-    'device_unsupported': 'Bu telefonda videodan otomatik ayet bulma desteklenmiyor',
+    'not_found': "Bu videoda tanınabilen bir Kur'an tilaveti bulunamadı.",
+    'ambiguous': 'Ayetler kesin belirlenemedi.',
+    'link_shared': 'Uygulama bağlantıdan video indirmez',
+    'device_unsupported':
+        'Bu telefonda videodan otomatik ayet bulma desteklenmiyor',
   };
 
   for (final entry in cases.entries) {
@@ -71,9 +77,17 @@ void main() {
 
   test('bağlantı kodları ve bilinmeyen kod null döner', () {
     for (final c in [
-      'link_unresolved', 'blocked_host', 'invalid_url', 'totally_unknown_code', null,
+      'link_unresolved',
+      'blocked_host',
+      'invalid_url',
+      'totally_unknown_code',
+      null,
       // Groq yolu (2026-11-08) ile kaldırılan kodlar:
-      'no_video', 'upload_failed', 'asr_failed', 'rate_limited', 'forbidden_path',
+      'no_video',
+      'upload_failed',
+      'asr_failed',
+      'rate_limited',
+      'forbidden_path',
     ]) {
       expect(ayahErrorMessage(c), isNull, reason: '$c');
     }
@@ -82,10 +96,15 @@ void main() {
   testWidgets('file_too_large ekranda tam metinle görünür', (tester) async {
     await _pump(
       tester,
-      fixed: const AyahFinderResult(status: AyahFinderStatus.error, errorCode: 'file_too_large'),
+      fixed: const AyahFinderResult(
+        status: AyahFinderStatus.error,
+        errorCode: 'file_too_large',
+      ),
     );
     expect(
-      find.text('Dosya çok büyük. Görsel en fazla 10 MB, video en fazla 20 MB olabilir.'),
+      find.text(
+        'Dosya çok büyük. Görsel en fazla 10 MB, video en fazla 20 MB olabilir.',
+      ),
       findsOneWidget,
     );
     await _finish(tester);
@@ -109,8 +128,14 @@ void main() {
             errorCode: 'totally_unknown_code',
           ),
         );
-        expect(find.textContaining('Beklenmedik bir hata oluştu'), findsOneWidget);
-        expect(logs, contains('AyahFinder hata: kod="totally_unknown_code" detay=-'));
+        expect(
+          find.textContaining('Beklenmedik bir hata oluştu'),
+          findsOneWidget,
+        );
+        expect(
+          logs,
+          contains('AyahFinder hata: kod="totally_unknown_code" detay=-'),
+        );
         await _finish(tester);
       } finally {
         debugPrint = original;
@@ -125,17 +150,12 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets("Videodan Meal kutucuğu /meal-edit'e gider", (tester) async {
+  testWidgets('kaynaklar: Videodan, Görselden, Okuyarak Bul', (tester) async {
     await _pump(tester);
-    expect(find.text('Videodan Meal'), findsOneWidget);
-    expect(find.text('Tilavet videosundaki ayetleri Meal Düzenle ile bul'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('ayahVideoTile')));
-    // go_router push rota çözümlemesi asenkron: önce bir kare, sonra geçiş.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.byKey(const Key('stub_meal_edit')), findsOneWidget);
+    expect(find.text('Meal ve Tefsir Bul'), findsOneWidget);
+    expect(find.text('Videodan Bul'), findsOneWidget);
+    expect(find.text('Görselden Bul'), findsOneWidget);
+    expect(find.text('Okuyarak Bul'), findsOneWidget);
     await _finish(tester);
   });
 
@@ -175,8 +195,9 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('ekran açıkken gelen VİDEO girdisine dokunulmaz (Meal Düzenle '
-      'tüketir)', (tester) async {
+  testWidgets('ekran açıkken gelen VİDEO ve BAĞLANTI da burada tüketilir', (
+    tester,
+  ) async {
     final (rec, container) = await pumpRecording(tester);
 
     container.read(sharedAyahInputProvider.notifier).set((
@@ -185,9 +206,16 @@ void main() {
       url: null,
     ));
     await tester.pump();
+    expect(rec.videos, ['/cache/v.mp4']);
+    expect(container.read(sharedAyahInputProvider), isNull);
 
-    expect(rec.shared, isEmpty);
-    expect(container.read(sharedAyahInputProvider)?.videoPath, '/cache/v.mp4');
+    container.read(sharedAyahInputProvider.notifier).set((
+      imagePath: null,
+      videoPath: null,
+      url: 'https://x.com/a',
+    ));
+    await tester.pump();
+    expect(rec.linkHints, 1);
     await _finish(tester);
   });
 }
@@ -199,4 +227,11 @@ class _RecordingController extends AyahFinderController {
   Future<AyahFinderResult?> build() async => null;
   @override
   Future<void> fromSharedImage(String path) async => shared.add(path);
+
+  final List<String> videos = [];
+  int linkHints = 0;
+  @override
+  Future<void> fromVideo(String path) async => videos.add(path);
+  @override
+  void showLinkHint() => linkHints++;
 }

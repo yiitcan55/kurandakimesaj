@@ -38,7 +38,8 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
   Future<void> _loadNotificationPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _notificationsEnabled = prefs.getBool('dua_notifications_enabled') ?? false;
+      _notificationsEnabled =
+          prefs.getBool('dua_notifications_enabled') ?? false;
       final mh = prefs.getInt('dua_morning_h');
       final mm = prefs.getInt('dua_morning_m');
       if (mh != null) _morningTime = TimeOfDay(hour: mh, minute: mm ?? 0);
@@ -113,11 +114,17 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (duas) {
-                  final categories = <String>{for (final d in duas) d.category}.toList();
-                  final filtered =
-                      selected == null ? duas : duas.where((d) => d.category == selected).toList();
+                  final categories = <String>{
+                    for (final d in duas) d.category,
+                  }.toList();
+                  final filtered = selected == null
+                      ? duas
+                      : duas.where((d) => d.category == selected).toList();
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     children: [
@@ -141,7 +148,9 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                                 onTap: () => _pickTime(isMorning: true),
                               ),
                               ListTile(
-                                leading: const Icon(PhosphorIconsRegular.moonStars),
+                                leading: const Icon(
+                                  PhosphorIconsRegular.moonStars,
+                                ),
                                 title: const Text('Akşam'),
                                 trailing: Text(
                                   _eveningTime?.format(context) ?? 'Ayarla',
@@ -164,7 +173,13 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                                 label: 'Tümü',
                                 selected: selected == null,
                                 onTap: () =>
-                                    ref.read(selectedDuaCategoryProvider.notifier).state = null,
+                                    ref
+                                            .read(
+                                              selectedDuaCategoryProvider
+                                                  .notifier,
+                                            )
+                                            .state =
+                                        null,
                               ),
                             ),
                             for (final c in categories)
@@ -174,7 +189,13 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                                   label: c,
                                   selected: selected == c,
                                   onTap: () =>
-                                      ref.read(selectedDuaCategoryProvider.notifier).state = c,
+                                      ref
+                                              .read(
+                                                selectedDuaCategoryProvider
+                                                    .notifier,
+                                              )
+                                              .state =
+                                          c,
                                 ),
                               ),
                           ],
@@ -183,42 +204,56 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
                       const SizedBox(height: 14),
                       for (final (i, d) in filtered.indexed)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: AppCard(
-                            onTap: () => _showDua(context, ref, d),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.goldFaint,
-                                    borderRadius: AppRadii.smAll,
-                                  ),
-                                  child: Icon(PhosphorIconsRegular.handHeart,
-                                      color: AppColors.goldInk, size: 20),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(d.title,
-                                          style: AppTypography.body(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: AppCard(
+                                onTap: () => _showDua(context, ref, d),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.goldFaint,
+                                        borderRadius: AppRadii.smAll,
+                                      ),
+                                      child: Icon(
+                                        PhosphorIconsRegular.handHeart,
+                                        color: AppColors.goldInk,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            d.title,
+                                            style: AppTypography.body(
                                               size: 16,
                                               weight: FontWeight.w600,
-                                              color: AppColors.cream)),
-                                      Text(d.category,
-                                          style: AppTypography.body(
-                                              size: 12.5, color: AppColors.muted)),
-                                    ],
-                                  ),
+                                              color: AppColors.cream,
+                                            ),
+                                          ),
+                                          Text(
+                                            d.category,
+                                            style: AppTypography.body(
+                                              size: 12.5,
+                                              color: AppColors.muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      PhosphorIconsRegular.caretRight,
+                                      color: AppColors.muted,
+                                    ),
+                                  ],
                                 ),
-                                Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
-                              ],
-                            ),
-                          ),
-                        )
+                              ),
+                            )
                             .animate(delay: ((i < 10 ? i : 10) * 40).ms)
                             .fadeIn(duration: AppDurations.normal)
                             .slideY(begin: 0.1, curve: AppDurations.easeOut),
@@ -246,27 +281,42 @@ class _DuaScreenState extends ConsumerState<DuaScreen> {
           padding: EdgeInsets.fromLTRB(24, 8, 24, sheetBottomPadding(ctx, 32)),
           children: [
             Text(d.title, style: AppTypography.display(size: 24)),
-            Text(d.category, style: AppTypography.body(size: 13, color: AppColors.goldInk)),
+            Text(
+              d.category,
+              style: AppTypography.body(size: 13, color: AppColors.goldInk),
+            ),
             const SizedBox(height: 18),
             AyetFrame(arabic: d.arabic, fontSize: 26),
             if (d.latin.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(d.latin,
-                  style: AppTypography.body(size: 15, color: AppColors.cream2)
-                      .copyWith(fontStyle: FontStyle.italic)),
+              Text(
+                d.latin,
+                style: AppTypography.body(
+                  size: 15,
+                  color: AppColors.cream2,
+                ).copyWith(fontStyle: FontStyle.italic),
+              ),
             ],
             const SizedBox(height: 16),
-            Text(d.body, style: AppTypography.body(size: 16, color: AppColors.cream)),
+            Text(
+              d.body,
+              style: AppTypography.body(size: 16, color: AppColors.cream),
+            ),
             if (d.source.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('Kaynak: ${d.source}',
-                  style: AppTypography.body(size: 13, color: AppColors.muted)),
+              Text(
+                'Kaynak: ${d.source}',
+                style: AppTypography.body(size: 13, color: AppColors.muted),
+              ),
             ],
             const SizedBox(height: 18),
             FilledButton.icon(
               onPressed: () => ref
                   .read(shareServiceProvider)
-                  .shareText('${d.title}\n\n${d.body}\n\n${d.source}', subject: d.title),
+                  .shareText(
+                    '${d.title}\n\n${d.body}\n\n${d.source}',
+                    subject: d.title,
+                  ),
               icon: const Icon(PhosphorIconsRegular.shareNetwork, size: 18),
               label: const Text('Paylaş'),
             ),

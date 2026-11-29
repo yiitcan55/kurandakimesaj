@@ -150,11 +150,28 @@ class ReadingEvents extends Table {
 /// Favori sureler — kullanıcının yıldızladığı sureler.
 class FavoriteSurahs extends Table {
   IntColumn get surahId => integer()();
-  DateTimeColumn get savedAt =>
-      dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get savedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
   Set<Column> get primaryKey => {surahId};
+}
+
+/// Kaydedilen reelsler — `feed_posts.id`; online iken `saved_reels`'e senkron.
+class SavedReels extends Table {
+  TextColumn get postId => text()();
+  TextColumn get savedIso => text()();
+
+  @override
+  Set<Column> get primaryKey => {postId};
+}
+
+/// Kullanıcının eklediği zikirler — sayımı `DhikrCounters`'ta `custom_<id>`.
+class CustomDhikrs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get label => text()();
+  TextColumn get arabic => text().nullable()();
+  IntColumn get target => integer()();
+  TextColumn get createdIso => text()();
 }
 
 @DriftDatabase(
@@ -174,55 +191,59 @@ class FavoriteSurahs extends Table {
     JuzProgress,
     ReadingEvents,
     FavoriteSurahs,
+    SavedReels,
+    CustomDhikrs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'kuran_db'));
+    : super(executor ?? driftDatabase(name: 'kuran_db'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Kullanıcının asla geri gelmeyen verisi — şema yükseltmede KORUNUR.
   /// (Seed dini içerikten ayrı tutulur; içerik güncellemesi ezber/koleksiyon
   /// ilerlemesini silmemeli.)
   Set<String> get _userTables => {
-        dhikrCounters.actualTableName,
-        collections.actualTableName,
-        memorizations.actualTableName,
-        juzProgress.actualTableName,
-        readingEvents.actualTableName,
-        favoriteSurahs.actualTableName,
-      };
+    dhikrCounters.actualTableName,
+    collections.actualTableName,
+    memorizations.actualTableName,
+    juzProgress.actualTableName,
+    readingEvents.actualTableName,
+    favoriteSurahs.actualTableName,
+    savedReels.actualTableName,
+    customDhikrs.actualTableName,
+  };
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        // Seed tabloları (dini içerik — yeniden üretilebilir) yükseltmede
-        // sıfırlanıp yeniden seed edilir; KULLANICI tabloları korunur.
-        // createTable IF NOT EXISTS üretir → var olan kullanıcı tablosuna
-        // dokunmaz, yalnız yeni eklenen tabloları oluşturur.
-        // NOT: bir kullanıcı tablosuna SÜTUN eklersen burada açık `m.addColumn`
-        // ile migrate et — IF NOT EXISTS eski tabloyu olduğu gibi bırakır.
-        onUpgrade: (m, from, to) async {
-          if (from < 3) {
-            await m.createTable(readingEvents);
-            await m.createTable(favoriteSurahs);
-          }
-          // v5: AI ayet-tanıma kaldırıldı → tam Kur'an seed tablosu düşürülür.
-          if (from < 5) {
-            await m.deleteTable('quran_full_ayahs');
-          }
-          for (final table in allTables) {
-            if (_userTables.contains(table.actualTableName)) {
-              await m.createTable(table); // koru; yoksa oluştur
-            } else {
-              await m.deleteTable(table.actualTableName); // seed: sıfırla
-              await m.createTable(table);
-            }
-          }
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    // Seed tabloları (dini içerik — yeniden üretilebilir) yükseltmede
+    // sıfırlanıp yeniden seed edilir; KULLANICI tabloları korunur.
+    // createTable IF NOT EXISTS üretir → var olan kullanıcı tablosuna
+    // dokunmaz, yalnız yeni eklenen tabloları oluşturur.
+    // NOT: bir kullanıcı tablosuna SÜTUN eklersen burada açık `m.addColumn`
+    // ile migrate et — IF NOT EXISTS eski tabloyu olduğu gibi bırakır.
+    onUpgrade: (m, from, to) async {
+      if (from < 3) {
+        await m.createTable(readingEvents);
+        await m.createTable(favoriteSurahs);
+      }
+      // v5: AI ayet-tanıma kaldırıldı → tam Kur'an seed tablosu düşürülür.
+      if (from < 5) {
+        await m.deleteTable('quran_full_ayahs');
+      }
+      for (final table in allTables) {
+        if (_userTables.contains(table.actualTableName)) {
+          await m.createTable(table); // koru; yoksa oluştur
+        } else {
+          await m.deleteTable(table.actualTableName); // seed: sıfırla
+          await m.createTable(table);
+        }
+      }
+    },
+  );
 
   // ── Seed gerekli mi? kontrolleri ──
   Future<int> esmaCount() async => (await select(esmaNames).get()).length;

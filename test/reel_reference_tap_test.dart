@@ -21,7 +21,12 @@ import 'support/recording_social_repository.dart';
 
 class _FakeAudio extends Fake implements AudioService {
   @override
-  Future<void> playUrl(String url, {required String title}) async {}
+  Future<void> playUrl(
+    String url, {
+    required String title,
+    Duration? start,
+    Duration? end,
+  }) async {}
   @override
   Future<void> pause() async {}
   @override
@@ -126,16 +131,24 @@ Widget _shellHost() {
         builder: (context, state, shell) => HomeShell(navigationShell: shell),
         branches: [
           StatefulShellBranch(
-            routes: [GoRoute(path: '/home', builder: (_, _) => const SizedBox())],
+            routes: [
+              GoRoute(path: '/home', builder: (_, _) => const SizedBox()),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/feed', builder: (_, _) => const FeedScreen())],
+            routes: [
+              GoRoute(path: '/feed', builder: (_, _) => const FeedScreen()),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/messages', builder: (_, _) => const SizedBox())],
+            routes: [
+              GoRoute(path: '/messages', builder: (_, _) => const SizedBox()),
+            ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/profile', builder: (_, _) => const SizedBox())],
+            routes: [
+              GoRoute(path: '/profile', builder: (_, _) => const SizedBox()),
+            ],
           ),
         ],
       ),
@@ -264,7 +277,8 @@ void main() {
     expect(
       scrollable.position.pixels,
       greaterThan(0),
-      reason: '`ListView(children:)` tembel: hedef ayetin `_targetKey.currentContext`i '
+      reason:
+          '`ListView(children:)` tembel: hedef ayetin `_targetKey.currentContext`i '
           'null → `_scrollToInitial` sessizce çıkıyor, bir daha denenmiyor',
     );
     await _teardown(tester);

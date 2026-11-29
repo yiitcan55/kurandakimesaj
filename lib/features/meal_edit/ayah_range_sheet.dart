@@ -6,6 +6,7 @@ import '../../data/local/app_database.dart';
 import '../../ui/core/theme/app_colors.dart';
 import '../../ui/core/theme/app_theme.dart';
 import '../quran/quran_screens.dart' show surahsProvider;
+import '../../domain/turkish_text.dart';
 
 typedef AyahRangePick = ({int surah, int from, int to});
 
@@ -15,13 +16,12 @@ Future<AyahRangePick?> showAyahRangeSheet(
   BuildContext context, {
   int maxAyahs = 60,
   int? initialSurah,
-}) =>
-    showModalBottomSheet<AyahRangePick>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _RangeSheet(maxAyahs: maxAyahs, initialSurah: initialSurah),
-    );
+}) => showModalBottomSheet<AyahRangePick>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => _RangeSheet(maxAyahs: maxAyahs, initialSurah: initialSurah),
+);
 
 class _RangeSheet extends ConsumerStatefulWidget {
   const _RangeSheet({required this.maxAyahs, this.initialSurah});
@@ -39,10 +39,10 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
   int _to = 1;
 
   void _pick(Surah s) => setState(() {
-        _surah = s;
-        _from = 1;
-        _to = 1;
-      });
+    _surah = s;
+    _from = 1;
+    _to = 1;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -69,20 +69,25 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
     final list = _query.isEmpty
         ? surahs
         : surahs
-            .where((s) =>
-                s.nameTr.toLowerCase().contains(_query) ||
-                s.number.toString() == _query)
-            .toList();
+              .where(
+                (s) =>
+                    trSearchKey(s.nameTr).contains(_query) ||
+                    s.number.toString() == _query,
+              )
+              .toList();
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           child: TextField(
             key: const Key('rangeSearch'),
-            onChanged: (v) => setState(() => _query = v.toLowerCase()),
+            onChanged: (v) => setState(() => _query = trSearchKey(v)),
             decoration: InputDecoration(
               hintText: 'Sûre ara…',
-              prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, color: AppColors.goldInk),
+              prefixIcon: Icon(
+                PhosphorIconsRegular.magnifyingGlass,
+                color: AppColors.goldInk,
+              ),
             ),
           ),
         ),
@@ -94,10 +99,23 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
               return ListTile(
                 key: Key('rangeSurah_${s.number}'),
                 minTileHeight: 56,
-                leading: Text('${s.number}', style: AppTypography.body(weight: FontWeight.w700)),
-                title: Text(s.nameTr, style: AppTypography.body(color: AppColors.cream)),
-                subtitle: Text('${s.ayahCount} ayet', style: AppTypography.body(size: 13, color: AppColors.muted)),
-                trailing: Text(s.nameArabic, textDirection: TextDirection.rtl, style: arabicStyle(size: 22)),
+                leading: Text(
+                  '${s.number}',
+                  style: AppTypography.body(weight: FontWeight.w700),
+                ),
+                title: Text(
+                  s.nameTr,
+                  style: AppTypography.body(color: AppColors.cream),
+                ),
+                subtitle: Text(
+                  '${s.ayahCount} ayet',
+                  style: AppTypography.body(size: 13, color: AppColors.muted),
+                ),
+                trailing: Text(
+                  s.nameArabic,
+                  textDirection: TextDirection.rtl,
+                  style: arabicStyle(size: 22),
+                ),
                 onTap: () => _pick(s),
               );
             },
@@ -112,8 +130,8 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
     final reason = _to < _from
         ? 'Bitiş ayeti başlangıçtan küçük olamaz.'
         : count > widget.maxAyahs
-            ? 'En fazla ${widget.maxAyahs} ayet seçebilirsin.'
-            : null;
+        ? 'En fazla ${widget.maxAyahs} ayet seçebilirsin.'
+        : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       child: SingleChildScrollView(
@@ -132,14 +150,25 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
             ),
             Text(s.nameTr, style: AppTypography.display(size: 28)),
             const SizedBox(height: 16),
-            _dropdown('Başlangıç ayeti', const Key('rangeFrom'), s.ayahCount, _from,
-                (v) => setState(() => _from = v)),
+            _dropdown(
+              'Başlangıç ayeti',
+              const Key('rangeFrom'),
+              s.ayahCount,
+              _from,
+              (v) => setState(() => _from = v),
+            ),
             const SizedBox(height: 12),
-            _dropdown('Bitiş ayeti', const Key('rangeTo'), s.ayahCount, _to,
-                (v) => setState(() => _to = v)),
+            _dropdown(
+              'Bitiş ayeti',
+              const Key('rangeTo'),
+              s.ayahCount,
+              _to,
+              (v) => setState(() => _to = v),
+            ),
             const SizedBox(height: 16),
             Text(
-              reason ?? '${s.nameTr}, ${_from == _to ? _from : '$_from-$_to'} · $count ayet',
+              reason ??
+                  '${s.nameTr}, ${_from == _to ? _from : '$_from-$_to'} · $count ayet',
               style: AppTypography.body(
                 weight: FontWeight.w600,
                 color: reason == null ? AppColors.cream : AppColors.danger,
@@ -148,10 +177,16 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('rangeConfirm'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
               onPressed: reason != null
                   ? null
-                  : () => Navigator.of(context).pop<AyahRangePick>((surah: s.number, from: _from, to: _to)),
+                  : () => Navigator.of(context).pop<AyahRangePick>((
+                      surah: s.number,
+                      from: _from,
+                      to: _to,
+                    )),
               child: const Text('Aralığı Onayla'),
             ),
           ],
@@ -160,22 +195,33 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
     );
   }
 
-  Widget _dropdown(String label, Key key, int n, int value, ValueChanged<int> onChanged) =>
-      InputDecorator(
-        decoration: InputDecoration(labelText: label),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<int>(
-            key: key,
-            isExpanded: true,
-            value: value,
-            menuMaxHeight: 320,
-            itemHeight: 48,
-            items: [
-              for (var i = 1; i <= n; i++)
-                DropdownMenuItem(value: i, child: Text('$i', style: AppTypography.body(color: AppColors.cream))),
-            ],
-            onChanged: (v) => v == null ? null : onChanged(v),
-          ),
-        ),
-      );
+  Widget _dropdown(
+    String label,
+    Key key,
+    int n,
+    int value,
+    ValueChanged<int> onChanged,
+  ) => InputDecorator(
+    decoration: InputDecoration(labelText: label),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<int>(
+        key: key,
+        isExpanded: true,
+        value: value,
+        menuMaxHeight: 320,
+        itemHeight: 48,
+        items: [
+          for (var i = 1; i <= n; i++)
+            DropdownMenuItem(
+              value: i,
+              child: Text(
+                '$i',
+                style: AppTypography.body(color: AppColors.cream),
+              ),
+            ),
+        ],
+        onChanged: (v) => v == null ? null : onChanged(v),
+      ),
+    ),
+  );
 }

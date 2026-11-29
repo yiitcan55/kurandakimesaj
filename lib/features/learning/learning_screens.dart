@@ -39,16 +39,24 @@ class MiraclesScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (items) {
-                  final cats = <String>{for (final m in items) m.category}.toList();
+                  final cats = <String>{
+                    for (final m in items) m.category,
+                  }.toList();
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     children: [
                       for (final c in cats) ...[
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Text(c, style: AppTypography.display(size: 20)),
+                          child: Text(
+                            c,
+                            style: AppTypography.display(size: 20),
+                          ),
                         ),
                         for (final m in items.where((m) => m.category == c))
                           Padding(
@@ -57,14 +65,26 @@ class MiraclesScreen extends ConsumerWidget {
                               onTap: () => _showText(context, m.title, m.body),
                               child: Row(
                                 children: [
-                                  const IconTile(icon: PhosphorIconsRegular.flask, size: 40, iconSize: 20),
+                                  const IconTile(
+                                    icon: PhosphorIconsRegular.flask,
+                                    size: 40,
+                                    iconSize: 20,
+                                  ),
                                   const SizedBox(width: 14),
                                   Expanded(
-                                    child: Text(m.title,
-                                        style: AppTypography.body(
-                                            size: 15.5, weight: FontWeight.w600, color: AppColors.cream)),
+                                    child: Text(
+                                      m.title,
+                                      style: AppTypography.body(
+                                        size: 15.5,
+                                        weight: FontWeight.w600,
+                                        color: AppColors.cream,
+                                      ),
+                                    ),
                                   ),
-                                  Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
+                                  Icon(
+                                    PhosphorIconsRegular.caretRight,
+                                    color: AppColors.muted,
+                                  ),
                                 ],
                               ),
                             ),
@@ -99,7 +119,10 @@ class StoriesScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (items) => ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
@@ -110,23 +133,40 @@ class StoriesScreen extends ConsumerWidget {
                           onTap: () => _showText(context, s.title, s.body),
                           child: Row(
                             children: [
-                              const IconTile(icon: PhosphorIconsRegular.scroll, size: 40, iconSize: 20),
+                              const IconTile(
+                                icon: PhosphorIconsRegular.scroll,
+                                size: 40,
+                                iconSize: 20,
+                              ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(s.title,
-                                        style: AppTypography.body(
-                                            size: 16, weight: FontWeight.w600, color: AppColors.cream)),
-                                    Text('${s.summary} · ${s.readMinutes} dk',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTypography.body(size: 12.5, color: AppColors.muted)),
+                                    Text(
+                                      s.title,
+                                      style: AppTypography.body(
+                                        size: 16,
+                                        weight: FontWeight.w600,
+                                        color: AppColors.cream,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${s.summary} · ${s.readMinutes} dk',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.body(
+                                        size: 12.5,
+                                        color: AppColors.muted,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                              Icon(PhosphorIconsRegular.caretRight, color: AppColors.muted),
+                              Icon(
+                                PhosphorIconsRegular.caretRight,
+                                color: AppColors.muted,
+                              ),
                             ],
                           ),
                         ),
@@ -159,7 +199,10 @@ class TajweedScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (lessons) => ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
@@ -177,11 +220,22 @@ class TajweedScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(l.title,
-                                  style: AppTypography.body(
-                                      size: 16, weight: FontWeight.w700, color: AppColors.cream)),
+                              Text(
+                                l.title,
+                                style: AppTypography.body(
+                                  size: 16,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.cream,
+                                ),
+                              ),
                               const SizedBox(height: 4),
-                              Text(l.rule, style: AppTypography.body(size: 13.5, color: AppColors.muted)),
+                              Text(
+                                l.rule,
+                                style: AppTypography.body(
+                                  size: 13.5,
+                                  color: AppColors.muted,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -210,11 +264,17 @@ class TajweedScreen extends ConsumerWidget {
           children: [
             Text(l.title, style: AppTypography.display(size: 24)),
             const SizedBox(height: 6),
-            Text(l.rule, style: AppTypography.body(size: 15, color: AppColors.goldInk)),
+            Text(
+              l.rule,
+              style: AppTypography.body(size: 15, color: AppColors.goldInk),
+            ),
             const SizedBox(height: 16),
             AyetFrame(arabic: l.example, fontSize: 24),
             const SizedBox(height: 16),
-            Text(l.body, style: AppTypography.body(size: 16, color: AppColors.cream)),
+            Text(
+              l.body,
+              style: AppTypography.body(size: 16, color: AppColors.cream),
+            ),
           ],
         ),
       ),
@@ -244,7 +304,10 @@ void _showText(BuildContext context, String title, String body) {
         children: [
           Text(title, style: AppTypography.display(size: 24)),
           const SizedBox(height: 14),
-          Text(body, style: AppTypography.body(size: 16, color: AppColors.cream)),
+          Text(
+            body,
+            style: AppTypography.body(size: 16, color: AppColors.cream),
+          ),
         ],
       ),
     ),
@@ -282,9 +345,9 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
           lesson: l,
           options: ([
             l.title,
-            ...([...lessons.where((x) => x.title != l.title)]..shuffle(rnd))
-                .take(3)
-                .map((x) => x.title),
+            ...([
+              ...lessons.where((x) => x.title != l.title),
+            ]..shuffle(rnd)).take(3).map((x) => x.title),
           ]..shuffle(rnd)),
         ),
     ];
@@ -297,21 +360,29 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
     final shuffled = _questions[_i].options;
 
     return AlertDialog(
-      title: Text('Soru ${_i + 1} / $count', style: AppTypography.display(size: 20)),
+      title: Text(
+        'Soru ${_i + 1} / $count',
+        style: AppTypography.display(size: 20),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Bu örnek hangi tecvid kuralına girer?',
-              style: AppTypography.body(size: 14, color: AppColors.muted)),
+          Text(
+            'Bu örnek hangi tecvid kuralına girer?',
+            style: AppTypography.body(size: 14, color: AppColors.muted),
+          ),
           const SizedBox(height: 10),
           // Arapça örnek: Amiri Quran + RTL (domain kuralı #2).
           Directionality(
             textDirection: TextDirection.rtl,
             child: SizedBox(
               width: double.infinity,
-              child: Text(lesson.example,
-                  textAlign: TextAlign.center, style: arabicStyle(size: 26)),
+              child: Text(
+                lesson.example,
+                textAlign: TextAlign.center,
+                style: arabicStyle(size: 26),
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -324,7 +395,9 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
                 label: o,
                 state: !_answered
                     ? null
-                    : (o == lesson.title ? true : (o == _picked ? false : null)),
+                    : (o == lesson.title
+                          ? true
+                          : (o == _picked ? false : null)),
                 onTap: _answered
                     ? null
                     : () {
@@ -335,21 +408,28 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
                           _picked = o;
                           if (o == lesson.title) _score++;
                         });
-                        Future<void>.delayed(const Duration(milliseconds: 700), () {
-                          if (!mounted) return;
-                          if (_i + 1 >= count) {
-                            navigator.pop();
-                            messenger.showSnackBar(
-                              SnackBar(content: Text('Quiz bitti! Skor: $_score / $count')),
-                            );
-                          } else {
-                            setState(() {
-                              _i++;
-                              _answered = false;
-                              _picked = null;
-                            });
-                          }
-                        });
+                        Future<void>.delayed(
+                          const Duration(milliseconds: 700),
+                          () {
+                            if (!mounted) return;
+                            if (_i + 1 >= count) {
+                              navigator.pop();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Quiz bitti! Skor: $_score / $count',
+                                  ),
+                                ),
+                              );
+                            } else {
+                              setState(() {
+                                _i++;
+                                _answered = false;
+                                _picked = null;
+                              });
+                            }
+                          },
+                        );
                       },
               ),
             ),
@@ -362,7 +442,12 @@ class _TajweedQuizDialogState extends State<TajweedQuizDialog> {
 // ── Sure Bilgisi Quiz ────────────────────────────────────────────────────────
 
 /// Sure quiz soru tipleri.
-enum _QuizType { orderToName, nameToVerseCount, nameToRevelation, nameToMeaning }
+enum _QuizType {
+  orderToName,
+  nameToVerseCount,
+  nameToRevelation,
+  nameToMeaning,
+}
 
 /// Tek bir quiz sorusu.
 class _Question {
@@ -475,7 +560,12 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
         case _QuizType.nameToVerseCount:
           // "X suresi kaç ayettir?"
           final correct = '${surah.ayahCount}';
-          final wrongs = _pickWrong(surahs, surah, (s) => '${s.ayahCount}', rng);
+          final wrongs = _pickWrong(
+            surahs,
+            surah,
+            (s) => '${s.ayahCount}',
+            rng,
+          );
           final choices = ([correct, ...wrongs])..shuffle(rng);
           q = _Question(
             type: type,
@@ -522,7 +612,11 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
     Random rng,
   ) {
     final pool =
-        all.where((s) => s.number != exclude.number).map(extract).toSet().toList()
+        all
+            .where((s) => s.number != exclude.number)
+            .map(extract)
+            .toSet()
+            .toList()
           ..shuffle(rng);
     return pool.take(3).toList();
   }
@@ -601,14 +695,20 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
         Expanded(
           child: async.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) =>
-                EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+            error: (e, _) => EmptyState(
+              icon: PhosphorIconsRegular.warningCircle,
+              message: '$e',
+            ),
             data: (surahs) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const IconTile(icon: PhosphorIconsRegular.question, size: 64, iconSize: 30),
+                  const IconTile(
+                    icon: PhosphorIconsRegular.question,
+                    size: 64,
+                    iconSize: 30,
+                  ),
                   const SizedBox(height: 20),
                   Text(
                     'Sure Bilgisi Testi',
@@ -624,7 +724,10 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   const SizedBox(height: 32),
                   if (_highScore > 0) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.goldFaint,
                         borderRadius: BorderRadius.circular(999),
@@ -632,15 +735,19 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(PhosphorIconsRegular.trophy,
-                              color: AppColors.goldInk, size: 20),
+                          Icon(
+                            PhosphorIconsRegular.trophy,
+                            color: AppColors.goldInk,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'En yüksek skor: $_highScore / 10',
                             style: AppTypography.body(
-                                size: 15,
-                                weight: FontWeight.w600,
-                                color: AppColors.cream),
+                              size: 15,
+                              weight: FontWeight.w600,
+                              color: AppColors.cream,
+                            ),
                           ),
                         ],
                       ),
@@ -648,7 +755,9 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                     const SizedBox(height: 24),
                   ],
                   FilledButton.icon(
-                    onPressed: surahs.length >= 4 ? () => _startQuiz(surahs) : null,
+                    onPressed: surahs.length >= 4
+                        ? () => _startQuiz(surahs)
+                        : null,
                     icon: const Icon(PhosphorIconsFill.play),
                     label: const Text('Quiz\'e Başla'),
                     style: FilledButton.styleFrom(
@@ -686,12 +795,18 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   Text(
                     'Soru ${_current + 1}/$total',
                     style: AppTypography.body(
-                        size: 13, color: AppColors.muted, weight: FontWeight.w600),
+                      size: 13,
+                      color: AppColors.muted,
+                      weight: FontWeight.w600,
+                    ),
                   ),
                   Text(
                     'Skor: $_score',
                     style: AppTypography.body(
-                        size: 13, color: AppColors.goldInk, weight: FontWeight.w600),
+                      size: 13,
+                      color: AppColors.goldInk,
+                      weight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -720,7 +835,10 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   child: Text(
                     q.prompt,
                     style: AppTypography.body(
-                        size: 17, weight: FontWeight.w600, color: AppColors.cream),
+                      size: 17,
+                      weight: FontWeight.w600,
+                      color: AppColors.cream,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ).animate().fadeIn(duration: AppDurations.fast),
@@ -787,14 +905,13 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        '$_score',
-                        style: AppTypography.display(size: 42),
-                      ),
+                      Text('$_score', style: AppTypography.display(size: 42)),
                       Text(
                         '/ ${_questions.length}',
-                        style:
-                            AppTypography.body(size: 16, color: AppColors.muted),
+                        style: AppTypography.body(
+                          size: 16,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -805,15 +922,19 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(PhosphorIconsRegular.trophy,
-                          color: AppColors.goldInk, size: 22),
+                      Icon(
+                        PhosphorIconsRegular.trophy,
+                        color: AppColors.goldInk,
+                        size: 22,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Yeni Rekor!',
                         style: AppTypography.body(
-                            size: 17,
-                            weight: FontWeight.w700,
-                            color: AppColors.goldInk),
+                          size: 17,
+                          weight: FontWeight.w700,
+                          color: AppColors.goldInk,
+                        ),
                       ),
                     ],
                   ).animate().fadeIn(),
@@ -846,23 +967,28 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                             Text(
                               w.prompt,
                               style: AppTypography.body(
-                                  size: 13.5,
-                                  color: AppColors.muted,
-                                  weight: FontWeight.w500),
+                                size: 13.5,
+                                color: AppColors.muted,
+                                weight: FontWeight.w500,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                Icon(PhosphorIconsFill.checkCircle,
-                                    color: AppColors.correct, size: 16),
+                                Icon(
+                                  PhosphorIconsFill.checkCircle,
+                                  color: AppColors.correct,
+                                  size: 16,
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     w.correct,
                                     style: AppTypography.body(
-                                        size: 14,
-                                        color: AppColors.correct,
-                                        weight: FontWeight.w600),
+                                      size: 14,
+                                      color: AppColors.correct,
+                                      weight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -870,15 +996,19 @@ class _SurahQuizScreenState extends ConsumerState<SurahQuizScreen> {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Icon(PhosphorIconsFill.xCircle,
-                                    color: AppColors.incorrect, size: 16),
+                                Icon(
+                                  PhosphorIconsFill.xCircle,
+                                  color: AppColors.incorrect,
+                                  size: 16,
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     w.selected,
                                     style: AppTypography.body(
-                                        size: 14,
-                                        color: AppColors.incorrect),
+                                      size: 14,
+                                      color: AppColors.incorrect,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -963,7 +1093,11 @@ class _ChoiceButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Text(
             label,
-            style: AppTypography.body(size: 15, color: fg, weight: FontWeight.w500),
+            style: AppTypography.body(
+              size: 15,
+              color: fg,
+              weight: FontWeight.w500,
+            ),
             textAlign: TextAlign.center,
           ),
         ),

@@ -32,7 +32,10 @@ class _Quran {
   _Quran(List<dynamic> raw) {
     for (final e in raw) {
       final m = e as Map<String, dynamic>;
-      byKey[(m['s'] as int, m['a'] as int)] = (m['ar'] as String, m['meal'] as String);
+      byKey[(m['s'] as int, m['a'] as int)] = (
+        m['ar'] as String,
+        m['meal'] as String,
+      );
     }
   }
   final byKey = <(int, int), (String, String)>{};
@@ -44,7 +47,9 @@ final ayahCount = <int, int>{};
 
 /// "Bakara, 153" / "Bakara, 285-286" → (sure, ilk, son); çözülemezse null.
 (int, int, int)? parseRef(String ref) {
-  final m = RegExp(r'^\s*(.+?)\s*,\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*$').firstMatch(ref);
+  final m = RegExp(
+    r'^\s*(.+?)\s*,\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*$',
+  ).firstMatch(ref);
   if (m == null) return null;
   final s = surahNo[_fold(m.group(1)!)];
   if (s == null) return null;
@@ -78,8 +83,10 @@ void _checkText(String where, String text, List<String> errors) {
   if (text.contains('  ')) errors.add('$where: çift boşluk');
   if (text != text.trim()) errors.add('$where: baş/son boşluk');
   if (_asciiFallback.hasMatch(text)) {
-    errors.add('$where: ASCII\'ye düşmüş Türkçe olabilir → '
-        '${_asciiFallback.firstMatch(text)!.group(0)}');
+    errors.add(
+      '$where: ASCII\'ye düşmüş Türkçe olabilir → '
+      '${_asciiFallback.firstMatch(text)!.group(0)}',
+    );
   }
   if (text.contains('Kur\'an\'ı Kerim') || text.contains('Kuran-ı')) {
     errors.add('$where: "Kur\'ân-ı Kerîm"/"Kur\'an" yazımı tutarsız');
@@ -88,7 +95,9 @@ void _checkText(String where, String text, List<String> errors) {
 
 void main() {
   setUpAll(() {
-    final raw = jsonDecode(File('assets/quran/quran_full.json').readAsStringSync());
+    final raw = jsonDecode(
+      File('assets/quran/quran_full.json').readAsStringSync(),
+    );
     _quran = _Quran(raw as List<dynamic>);
     for (final s in kSurahSeed) {
       surahNo[_fold(s.$2)] = s.$1;
@@ -100,44 +109,56 @@ void main() {
     expect(_quran.byKey.length, 6236);
     expect(kSurahSeed.length, 114);
     for (final e in ayahCount.entries) {
-      expect(_quran.byKey.containsKey((e.key, e.value)), isTrue, reason: 'sure ${e.key}');
+      expect(
+        _quran.byKey.containsKey((e.key, e.value)),
+        isTrue,
+        reason: 'sure ${e.key}',
+      );
     }
   });
 
-  test('Paketli meal verisinde bilinen bozuk kalıplar yok (2:156, 27:62, "herşey")', () {
-    final bad = <String>[];
-    _quran.byKey.forEach((k, v) {
-      final meal = v.$2;
-      final id = '${k.$1}:${k.$2}';
-      if (meal.contains("Allah'ınız")) bad.add("$id Allah'ınız");
-      if (RegExp(r'\b[Hh]erşey').hasMatch(meal)) bad.add('$id herşey');
-      if (RegExp(r'\w*[aıouAIOU] m[iü]\?').hasMatch(meal)) {
-        bad.add('$id mi/mü? ünlü uyumu');
-      }
-    });
-    expect(bad, isEmpty, reason: bad.join(', '));
-    expect(_quran.byKey[(2, 156)]!.$2, contains("Allah'a aitiz"));
-  });
+  test(
+    'Paketli meal verisinde bilinen bozuk kalıplar yok (2:156, 27:62, "herşey")',
+    () {
+      final bad = <String>[];
+      _quran.byKey.forEach((k, v) {
+        final meal = v.$2;
+        final id = '${k.$1}:${k.$2}';
+        if (meal.contains("Allah'ınız")) bad.add("$id Allah'ınız");
+        if (RegExp(r'\b[Hh]erşey').hasMatch(meal)) bad.add('$id herşey');
+        if (RegExp(r'\w*[aıouAIOU] m[iü]\?').hasMatch(meal)) {
+          bad.add('$id mi/mü? ünlü uyumu');
+        }
+      });
+      expect(bad, isEmpty, reason: bad.join(', '));
+      expect(_quran.byKey[(2, 156)]!.$2, contains("Allah'a aitiz"));
+    },
+  );
 
-  test('Konuya göre ayet: atıf çözülür, Arapça ve meal Kur\'an verisiyle aynı', () {
-    final errors = <String>[];
-    final seen = <String>{};
-    for (final t in kTopicalSeed) {
-      final (topic, ref, ar, meal) = t;
-      final where = 'konu "$topic" / $ref';
-      if (!seen.add('$topic|$ref')) errors.add('$where: tekrar');
-      final r = parseRef(ref);
-      final txt = r == null ? null : ayahText(r);
-      if (txt == null) {
-        errors.add('$where: atıf çözülemedi veya ayet yok');
-        continue;
+  test(
+    'Konuya göre ayet: atıf çözülür, Arapça ve meal Kur\'an verisiyle aynı',
+    () {
+      final errors = <String>[];
+      final seen = <String>{};
+      for (final t in kTopicalSeed) {
+        final (topic, ref, ar, meal) = t;
+        final where = 'konu "$topic" / $ref';
+        if (!seen.add('$topic|$ref')) errors.add('$where: tekrar');
+        final r = parseRef(ref);
+        final txt = r == null ? null : ayahText(r);
+        if (txt == null) {
+          errors.add('$where: atıf çözülemedi veya ayet yok');
+          continue;
+        }
+        if (!txt.$1.contains(_arabic(ar)))
+          errors.add('$where: Arapça Kur\'an metniyle eşleşmiyor');
+        if (!txt.$2.contains(_ws(meal)))
+          errors.add('$where: meal Diyanet meali değil (birebir alınmalı)');
+        _checkText(where, meal, errors);
       }
-      if (!txt.$1.contains(_arabic(ar))) errors.add('$where: Arapça Kur\'an metniyle eşleşmiyor');
-      if (!txt.$2.contains(_ws(meal))) errors.add('$where: meal Diyanet meali değil (birebir alınmalı)');
-      _checkText(where, meal, errors);
-    }
-    expect(errors, isEmpty, reason: '\n${errors.join('\n')}');
-  });
+      expect(errors, isEmpty, reason: '\n${errors.join('\n')}');
+    },
+  );
 
   test('Konuya göre ayet: her konuda en az 4 ayet', () {
     final perTopic = <String, int>{};
@@ -145,7 +166,9 @@ void main() {
       perTopic[t.$1] = (perTopic[t.$1] ?? 0) + 1;
     }
     expect(perTopic.length, greaterThanOrEqualTo(7));
-    final thin = perTopic.entries.where((e) => e.value < 4).map((e) => '${e.key}=${e.value}');
+    final thin = perTopic.entries
+        .where((e) => e.value < 4)
+        .map((e) => '${e.key}=${e.value}');
     expect(thin, isEmpty, reason: 'yetersiz konular: ${thin.join(', ')}');
   });
 
@@ -213,21 +236,51 @@ void main() {
     expect(errors, isEmpty, reason: '\n${errors.join('\n')}');
   });
 
-  test('Kıssalar: Kur\'an\'da adı geçen 25 peygamberin hepsi, her birine en az 2 kıssa', () {
-    const prophets = [
-      'Âdem', 'İdrîs', 'Nûh', 'Hûd', 'Sâlih', 'İbrâhîm', 'Lût', 'İsmâîl', 'İshâk',
-      'Yâkub', 'Yûsuf', 'Eyyûb', 'Şuayb', 'Mûsâ', 'Hârûn', 'Zülkifl', 'Dâvûd',
-      'Süleyman', 'İlyâs', 'Elyesâ', 'Yûnus', 'Zekeriyyâ', 'Yahyâ', 'Îsâ', 'Muhammed',
-    ];
-    final titles = kStorySeed.map((e) => _fold(e.$2)).toList();
-    final missing = <String>[];
-    for (final p in prophets) {
-      final key = _fold(p).replaceAll('â', 'a');
-      final n = titles.where((t) => t.contains(key.substring(0, key.length > 4 ? 4 : key.length))).length;
-      if (n < 2) missing.add('$p ($n)');
-    }
-    expect(missing, isEmpty, reason: 'eksik/yetersiz: ${missing.join(', ')}');
-  });
+  test(
+    'Kıssalar: Kur\'an\'da adı geçen 25 peygamberin hepsi, her birine en az 2 kıssa',
+    () {
+      const prophets = [
+        'Âdem',
+        'İdrîs',
+        'Nûh',
+        'Hûd',
+        'Sâlih',
+        'İbrâhîm',
+        'Lût',
+        'İsmâîl',
+        'İshâk',
+        'Yâkub',
+        'Yûsuf',
+        'Eyyûb',
+        'Şuayb',
+        'Mûsâ',
+        'Hârûn',
+        'Zülkifl',
+        'Dâvûd',
+        'Süleyman',
+        'İlyâs',
+        'Elyesâ',
+        'Yûnus',
+        'Zekeriyyâ',
+        'Yahyâ',
+        'Îsâ',
+        'Muhammed',
+      ];
+      final titles = kStorySeed.map((e) => _fold(e.$2)).toList();
+      final missing = <String>[];
+      for (final p in prophets) {
+        final key = _fold(p).replaceAll('â', 'a');
+        final n = titles
+            .where(
+              (t) =>
+                  t.contains(key.substring(0, key.length > 4 ? 4 : key.length)),
+            )
+            .length;
+        if (n < 2) missing.add('$p ($n)');
+      }
+      expect(missing, isEmpty, reason: 'eksik/yetersiz: ${missing.join(', ')}');
+    },
+  );
 
   test('Hacim hedefleri (orta): dua≥38, mucize≥40, tecvid≥18, rüya≥140', () {
     expect(kDuaSeed.length, greaterThanOrEqualTo(38), reason: 'dua');

@@ -5,7 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:just_audio/just_audio.dart';
 // Yalnız `MediaItem`: paket `JustAudioBackground` dışında sembol export ederse
 // bu dosyadaki KENDİ `AudioService` sınıfımızla sessizce çakışmasın.
-import 'package:just_audio_background/just_audio_background.dart' show MediaItem;
+import 'package:just_audio_background/just_audio_background.dart'
+    show MediaItem;
 import 'package:share_plus/share_plus.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -31,11 +32,16 @@ class LocationService {
           perm == LocationPermission.deniedForever) {
         return null;
       }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      // Son konum NMEA dinleyicisi açmaz: getCurrentPosition'ın NMEA kapatma
+      // çağrısı bazı cihazlarda ana thread'i kilitleyip ANR'a yol açıyor.
+      // Ezan vakti / kıble için şehir düzeyi doğruluk yeterli.
+      final pos =
+          await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+            ),
+          );
       return (lat: pos.latitude, lng: pos.longitude);
     } catch (_) {
       return null;
@@ -69,7 +75,11 @@ class PrayerService {
       tomorrowFajr: tomorrow.fajr.toLocal(),
       slots: [
         PrayerSlot(name: 'İmsak', time: today.fajr.toLocal()),
-        PrayerSlot(name: 'Güneş', time: today.sunrise.toLocal(), isPrayer: false),
+        PrayerSlot(
+          name: 'Güneş',
+          time: today.sunrise.toLocal(),
+          isPrayer: false,
+        ),
         PrayerSlot(name: 'Öğle', time: today.dhuhr.toLocal()),
         PrayerSlot(name: 'İkindi', time: today.asr.toLocal()),
         PrayerSlot(name: 'Akşam', time: today.maghrib.toLocal()),
@@ -126,10 +136,14 @@ class NotificationService {
 
   Future<bool> requestPermission() async {
     try {
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      final ios = _plugin.resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin>();
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
       final a = await android?.requestNotificationsPermission() ?? true;
       final i = await ios?.requestPermissions(alert: true, sound: true) ?? true;
       return a || i;
@@ -138,7 +152,8 @@ class NotificationService {
     }
   }
 
-  NotificationDetails _details(String channel, String name) => NotificationDetails(
+  NotificationDetails _details(String channel, String name) =>
+      NotificationDetails(
         android: AndroidNotificationDetails(
           channel,
           name,
@@ -186,7 +201,14 @@ class NotificationService {
     if (!_ready) return;
     try {
       final now = tz.TZDateTime.now(tz.local);
-      var when = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+      var when = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        hour,
+        minute,
+      );
       if (when.isBefore(now)) when = when.add(const Duration(days: 1));
       await _plugin.zonedSchedule(
         id: id,
@@ -273,8 +295,14 @@ class NotificationService {
 
   tz.TZDateTime _nextInstance(int hour, int minute) {
     final now = tz.TZDateTime.now(tz.local);
-    var scheduled =
-        tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
     if (scheduled.isBefore(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
@@ -289,26 +317,91 @@ class NotificationService {
 /// `setAudioSource(AudioSource.uri(..., tag: MediaItem(...)))` şart.
 class AudioService {
   final AudioPlayer player = AudioPlayer();
+  AudioSource? _source;
+  String? _sourceKey;
 
   /// Bildirimde/kilit ekranında görünecek başlık. Ayrı fonksiyon olması testten
   /// doğrulanabilmesi içindir (bkz. `test/media_title_test.dart`).
   static String mediaTitleFor(String surahName, int ayah) =>
       '$surahName, $ayah. ayet';
 
-  Future<void> playUrl(String url, {required String title}) async {
+  /// [start]/[end] verilirse parça kırpılır (Video Edit müzik başlangıcı):
+  /// `player.position` kırpılmış parçanın başından sayılır.
+  Future<void> playUrl(
+    String url, {
+    required String title,
+    Duration? start,
+    Duration? end,
+  }) async {
+    final key = '$url#${start?.inMilliseconds}-${end?.inMilliseconds}';
     try {
-      if (player.audioSource == null ||
-          (player.audioSource as UriAudioSource?)?.uri.toString() != url) {
-        await player.setAudioSource(
-          AudioSource.uri(
-            Uri.parse(url),
-            // `id` benzersiz olmalı: URL zaten ayet başına tekil.
-            tag: MediaItem(id: url, title: title, album: "Kur'an-ı Kerim"),
-          ),
-        );
+      // Başka bir yol (liste, süre okuma) kaynağı değiştirdiyse nesne farklıdır.
+      if (!identical(player.audioSource, _source) || _sourceKey != key) {
+        // `id` benzersiz olmalı: URL zaten ayet başına tekil.
+        final tag = MediaItem(id: url, title: title, album: "Kur'an-ı Kerim");
+        final uri = AudioSource.uri(Uri.parse(url), tag: tag);
+        final source = start == null && end == null
+            ? uri
+            : ClippingAudioSource(child: uri, start: start, end: end, tag: tag);
+        await player.setAudioSource(source);
+        _source = source;
+        _sourceKey = key;
       }
       await player.play();
     } catch (_) {}
+  }
+
+  /// Ayet tilavetlerini art arda çalar (Video Edit önizlemesi ve Reels).
+  Future<void> playPlaylist(
+    List<String> urls, {
+    required String title,
+    int initialIndex = 0,
+    Duration initialPosition = Duration.zero,
+  }) async {
+    if (urls.isEmpty) return;
+    try {
+      await player.setAudioSources(
+        [
+          for (final (i, u) in urls.indexed)
+            AudioSource.uri(
+              Uri.parse(u),
+              tag: MediaItem(
+                id: u,
+                title: '$title (${i + 1}/${urls.length})',
+                album: "Kur'an-ı Kerim",
+              ),
+            ),
+        ],
+        initialIndex: initialIndex,
+        initialPosition: initialPosition,
+      );
+      await player.play();
+    } catch (_) {}
+  }
+
+  /// Seslerin sürelerini (sn) sırayla okur; okunamayan 0 döner.
+  /// ponytail: her dosya ağdan tek tek açılır (N istek); uzun aralıkta
+  /// yavaşsa süreleri sunucu/önbellek tablosundan oku.
+  Future<List<double>> probeDurations(List<String> urls) async {
+    final out = <double>[];
+    for (final u in urls) {
+      try {
+        final d = await player.setAudioSource(
+          AudioSource.uri(
+            Uri.parse(u),
+            tag: MediaItem(
+              id: u,
+              title: 'Hazırlanıyor',
+              album: "Kur'an-ı Kerim",
+            ),
+          ),
+        );
+        out.add((d?.inMilliseconds ?? 0) / 1000);
+      } catch (_) {
+        out.add(0);
+      }
+    }
+    return out;
   }
 
   Future<void> pause() => player.pause();

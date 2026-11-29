@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/ads.dart';
 import '../../ui/core/app_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,7 +52,6 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   _InterestSetting(settings: settings),
 
-
                   const SizedBox(height: 28),
                   // ── Hakkında & Yasal ──────────────────────────────────
                   SectionLabel(eyebrow: 'Bilgi', title: 'Hakkında & Yasal'),
@@ -85,6 +85,16 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Engellenen kullanıcılar',
                     onTap: () => context.push('/blocked-users'),
                   ),
+                  // UMP: AB/BK kullanıcısı reklam iznini buradan değiştirir.
+                  if (ref.watch(adPrivacyOptionsRequiredProvider).value ??
+                      false) ...[
+                    const SizedBox(height: 8),
+                    _LegalRow(
+                      icon: PhosphorIconsRegular.eyeSlash,
+                      label: 'Reklam gizlilik tercihleri',
+                      onTap: AdsService.showPrivacyOptions,
+                    ),
+                  ],
                   // Moderasyon kuyruğu yalnız yöneticiye görünür; RLS zaten
                   // yetkisiz güncellemeyi reddediyor, bu sadece görünürlük.
                   if (ref.watch(myProfileProvider).value?['is_admin']

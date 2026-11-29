@@ -30,7 +30,10 @@ class CollectionsScreen extends ConsumerWidget {
             Expanded(
               child: async.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (items) {
                   if (items.isEmpty) {
                     return const EmptyState(
@@ -44,58 +47,89 @@ class CollectionsScreen extends ConsumerWidget {
                     children: [
                       for (final (i, c) in items.indexed)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Dismissible(
-                            key: ValueKey(c.id),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 24),
-                              decoration: BoxDecoration(
-                                color: AppColors.danger.withValues(alpha: 0.10),
-                                borderRadius: const BorderRadius.all(Radius.circular(22)),
-                              ),
-                              child: Icon(PhosphorIconsRegular.trash, color: AppColors.danger),
-                            ),
-                            onDismissed: (_) => repo.delete(c.id),
-                            child: AppCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Directionality(
-                                    textDirection: TextDirection.rtl,
-                                    child: Text(c.arabic,
-                                        textAlign: TextAlign.right, style: arabicStyle(size: 22)),
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Dismissible(
+                                key: ValueKey(c.id),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: 24),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.danger.withValues(
+                                      alpha: 0.10,
+                                    ),
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(22),
+                                    ),
                                   ),
-                                  const SizedBox(height: 10),
-                                  Text(c.meal, style: AppTypography.body(size: 15, color: AppColors.cream)),
-                                  const SizedBox(height: 10),
-                                  Row(
+                                  child: Icon(
+                                    PhosphorIconsRegular.trash,
+                                    color: AppColors.danger,
+                                  ),
+                                ),
+                                onDismissed: (_) => repo.delete(c.id),
+                                child: AppCard(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(c.reference,
-                                            style: AppTypography.body(size: 13, color: AppColors.goldInk)),
+                                      Directionality(
+                                        textDirection: TextDirection.rtl,
+                                        child: Text(
+                                          c.arabic,
+                                          textAlign: TextAlign.right,
+                                          style: arabicStyle(size: 22),
+                                        ),
                                       ),
-                                      IconButton(
-                                        tooltip: 'Paylaş',
-                                        icon: Icon(PhosphorIconsRegular.shareNetwork, color: AppColors.goldInk, size: 20),
-                                        onPressed: () => ref
-                                            .read(shareServiceProvider)
-                                            .shareText('${c.meal}\n(${c.reference})'),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        c.meal,
+                                        style: AppTypography.body(
+                                          size: 15,
+                                          color: AppColors.cream,
+                                        ),
                                       ),
-                                      IconButton(
-                                        tooltip: 'Sil',
-                                        icon: Icon(PhosphorIconsRegular.trash,
-                                            color: AppColors.muted, size: 20),
-                                        onPressed: () => repo.delete(c.id),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              c.reference,
+                                              style: AppTypography.body(
+                                                size: 13,
+                                                color: AppColors.goldInk,
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Paylaş',
+                                            icon: Icon(
+                                              PhosphorIconsRegular.shareNetwork,
+                                              color: AppColors.goldInk,
+                                              size: 20,
+                                            ),
+                                            onPressed: () => ref
+                                                .read(shareServiceProvider)
+                                                .shareText(
+                                                  '${c.meal}\n(${c.reference})',
+                                                ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Sil',
+                                            icon: Icon(
+                                              PhosphorIconsRegular.trash,
+                                              color: AppColors.muted,
+                                              size: 20,
+                                            ),
+                                            onPressed: () => repo.delete(c.id),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ),
-                        )
+                            )
                             // Yalnız ilk öğelerde belirgin gecikme; uzun listede
                             // kaydırma akıcılığı için gecikme sınırlanır.
                             .animate(delay: ((i < 8 ? i : 8) * 45).ms)

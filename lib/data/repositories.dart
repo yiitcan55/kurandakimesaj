@@ -16,7 +16,8 @@ import 'quran_api.dart';
 import 'seed/seed_service.dart';
 import 'services.dart';
 import 'widget_sync_service.dart';
-export 'services.dart' show GoldPriceService, TtsService, StatsService, FavoritesService;
+export 'services.dart'
+    show GoldPriceService, TtsService, StatsService, FavoritesService;
 
 // ── Altyapı provider'ları (DI konteyneri = Riverpod provider grafiği) ──────
 
@@ -42,11 +43,13 @@ final prefsServiceProvider = Provider<PrefsService>(
   (ref) => PrefsService(ref.watch(prefsProvider)),
 );
 
-final permissionServiceProvider =
-    Provider<PermissionService>((ref) => PermissionService());
+final permissionServiceProvider = Provider<PermissionService>(
+  (ref) => PermissionService(),
+);
 
-final seedServiceProvider =
-    Provider<SeedService>((ref) => SeedService(ref.watch(appDatabaseProvider)));
+final seedServiceProvider = Provider<SeedService>(
+  (ref) => SeedService(ref.watch(appDatabaseProvider)),
+);
 
 // ── Ayarlar (ViewModel = Riverpod Notifier) ────────────────────────────────
 
@@ -89,8 +92,9 @@ class SettingsController extends Notifier<AppSettings> {
   }
 }
 
-final settingsProvider =
-    NotifierProvider<SettingsController, AppSettings>(SettingsController.new);
+final settingsProvider = NotifierProvider<SettingsController, AppSettings>(
+  SettingsController.new,
+);
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -165,10 +169,13 @@ String authErrorMessage(Object error) {
 
 // ── Cihaz / özellik servisleri (Sprint 1+) ─────────────────────────────────
 
-final locationServiceProvider = Provider<LocationService>((ref) => LocationService());
+final locationServiceProvider = Provider<LocationService>(
+  (ref) => LocationService(),
+);
 final prayerServiceProvider = Provider<PrayerService>((ref) => PrayerService());
-final widgetSyncServiceProvider =
-    Provider<WidgetSyncService>((ref) => WidgetSyncService());
+final widgetSyncServiceProvider = Provider<WidgetSyncService>(
+  (ref) => WidgetSyncService(),
+);
 final qiblaServiceProvider = Provider<QiblaService>((ref) => QiblaService());
 final shareServiceProvider = Provider<ShareService>((ref) => ShareService());
 
@@ -210,10 +217,12 @@ final ttsServiceProvider = Provider<TtsService>((ref) {
 
 /// Kur'an metni HTTP istemcisi (AlQuran Cloud). Cache eksikse devreye girer.
 final quranApiProvider = Provider<IQuranApi>((ref) {
-  final dio = Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 12),
-    receiveTimeout: const Duration(seconds: 20),
-  ));
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 20),
+    ),
+  );
   ref.onDispose(dio.close);
   return QuranApi(dio);
 });
@@ -233,6 +242,37 @@ final collectionsRepositoryProvider = Provider<CollectionsRepository>(
     ref.watch(syncRepositoryProvider),
   ),
 );
+final savedReelsRepositoryProvider = Provider<SavedReelsRepository>(
+  (ref) => SavedReelsRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(syncRepositoryProvider),
+  ),
+);
+
+/// Kayıtlı reel id'leri (canlı) — Reels'teki yer imi ikonu bunu izler.
+final savedReelIdsProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(savedReelsRepositoryProvider).watchIds(),
+);
+
+/// Profil → Kaydedilenler ızgarası. Önce bulut kayıtları yerele birleşir,
+/// sonra gönderiler kayıt sırasıyla çekilir (engellenen yazarlar elenir).
+final savedReelsProvider = FutureProvider.autoDispose<List<FeedPost>>((
+  ref,
+) async {
+  ref.watch(isSignedInProvider);
+  // Yer imi akışı İZLENMEZ: her değişimde bulut çekimi tetiklenirdi. Izgara
+  // sekme açılınca ve oynatıcıdan dönünce invalidate edilir.
+  final repo = ref.watch(savedReelsRepositoryProvider);
+  await repo.pullFromCloud();
+  final ids = await repo.idsNewestFirst();
+  final posts = await ref.watch(profileRepositoryProvider).getPostsByIds(ids);
+  final social = ref.watch(socialRepositoryProvider);
+  if (!social.available) return posts;
+  return filterBlockedFeedPosts(posts, await social.fetchBlockedUserIds());
+});
+final customDhikrRepositoryProvider = Provider<CustomDhikrRepository>(
+  (ref) => CustomDhikrRepository(ref.watch(appDatabaseProvider)),
+);
 final memorizationRepositoryProvider = Provider<MemorizationRepository>(
   (ref) => MemorizationRepository(ref.watch(appDatabaseProvider)),
 );
@@ -242,8 +282,9 @@ final juzRepositoryProvider = Provider<JuzRepository>(
 
 // ── Zekât — Altın/Gümüş fiyatı ─────────────────────────────────────────────
 
-final goldPriceServiceProvider =
-    Provider<GoldPriceService>((ref) => GoldPriceService());
+final goldPriceServiceProvider = Provider<GoldPriceService>(
+  (ref) => GoldPriceService(),
+);
 
 /// Son 24 saat içinde kaydedilen gram altın fiyatını yükler.
 /// Kayıt yoksa varsayılan değer ([GoldPriceService.defaultGoldPrice]) döner.
@@ -255,8 +296,9 @@ final goldPriceProvider = FutureProvider<double>((ref) async {
 /// Son 24 saat içinde kaydedilen gram gümüş fiyatını yükler.
 /// Kayıt yoksa varsayılan değer ([GoldPriceService.defaultSilverPrice]) döner.
 final silverPriceProvider = FutureProvider<double>((ref) async {
-  final cached =
-      await ref.watch(goldPriceServiceProvider).getCachedSilverPrice();
+  final cached = await ref
+      .watch(goldPriceServiceProvider)
+      .getCachedSilverPrice();
   return cached ?? GoldPriceService.defaultSilverPrice;
 });
 
@@ -267,4 +309,3 @@ final statsServiceProvider = Provider<StatsService>((ref) {
 final favoritesServiceProvider = Provider<FavoritesService>((ref) {
   return FavoritesService(ref.watch(appDatabaseProvider));
 });
-

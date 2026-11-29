@@ -39,6 +39,13 @@ workflows:
         script: flutter test
       - name: Set up iOS signing
         script: xcode-project use-profiles
+      - name: AdMob app ID (iOS)
+        script: |
+          if [ -n "$ADMOB_APP_ID_IOS" ]; then
+            printf '
+ADMOB_APP_ID_IOS = %s
+' "$ADMOB_APP_ID_IOS" >> ios/Flutter/Release.xcconfig
+          fi
       - name: Build signed IPA
         script: |
           flutter build ipa --release \
@@ -48,6 +55,7 @@ workflows:
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
             --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID" \
+            --dart-define=ADMOB_NATIVE_IOS="$ADMOB_NATIVE_IOS" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa

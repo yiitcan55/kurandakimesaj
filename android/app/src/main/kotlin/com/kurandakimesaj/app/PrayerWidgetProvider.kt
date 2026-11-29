@@ -2,10 +2,12 @@ package com.kurandakimesaj.app
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.os.Bundle
 import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 
 /// Ezan saati ana ekran widget'ı. home_widget paylaşılan deposundan okur;
@@ -18,7 +20,10 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
         widgetData: SharedPreferences,
     ) {
         appWidgetIds.forEach { widgetId ->
-            val views = RemoteViews(context.packageName, R.layout.prayer_widget).apply {
+            val views = RemoteViews(
+                context.packageName,
+                if (isLockScreenWidget(appWidgetManager, widgetId)) R.layout.prayer_widget_lock else R.layout.prayer_widget,
+            ).apply {
                 setTextViewText(R.id.tv_hijri, widgetData.getString("hijri_date", "") ?: "")
                 setTextViewText(R.id.tv_next_name, widgetData.getString("prayer_next_name", "—") ?: "—")
                 setTextViewText(R.id.tv_next_time, widgetData.getString("prayer_next_time", "--:--") ?: "--:--")
@@ -33,5 +38,15 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
             }
             appWidgetManager.updateAppWidget(widgetId, views)
         }
+    }
+
+    // Host kategorisi (kilit ekranı / ana ekran) eklemeden sonra da gelebilir.
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId), HomeWidgetPlugin.getData(context))
     }
 }

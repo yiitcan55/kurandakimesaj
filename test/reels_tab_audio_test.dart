@@ -14,8 +14,12 @@ import 'support/recording_social_repository.dart';
 class _FakeAudio extends Fake implements AudioService {
   final calls = <String>[];
   @override
-  Future<void> playUrl(String url, {required String title}) async =>
-      calls.add('play');
+  Future<void> playUrl(
+    String url, {
+    required String title,
+    Duration? start,
+    Duration? end,
+  }) async => calls.add('play');
   @override
   Future<void> pause() async => calls.add('pause');
   @override
@@ -53,23 +57,21 @@ void main() {
         overrides: [
           supabaseGatewayProvider.overrideWithValue(_FakeGateway()),
           socialRepositoryProvider.overrideWithValue(
-            _ReelsRepo(
-              const [
-                FeedPost(
-                  id: 'r1',
-                  authorId: 'a1',
-                  authorName: 'Yazar',
-                  reference: 'Yasin, 58',
-                  arabic: '',
-                  meal: 'Esenlik, çok esirgeyen Rab\'den bir sözdür.',
-                  topic: '',
-                  likeCount: 0,
-                  likedByMe: false,
-                  status: 'approved',
-                  audioUrl: 'https://example.com/a.mp3',
-                ),
-              ],
-            ),
+            _ReelsRepo(const [
+              FeedPost(
+                id: 'r1',
+                authorId: 'a1',
+                authorName: 'Yazar',
+                reference: 'Yasin, 58',
+                arabic: '',
+                meal: 'Esenlik, çok esirgeyen Rab\'den bir sözdür.',
+                topic: '',
+                likeCount: 0,
+                likedByMe: false,
+                status: 'approved',
+                audioUrl: 'https://example.com/a.mp3',
+              ),
+            ]),
           ),
           reelAudioServiceProvider.overrideWithValue(audio),
           reelsMutedProvider.overrideWith(_Unmuted.new),

@@ -17,14 +17,20 @@ void main() {
 
   group('FeedPost.fromMap caption okuması', () {
     test('caption kolonu doluysa okunur', () {
-      final post = FeedPost.fromMap({'id': '1', 'caption': 'Elhamdülillah'}, myId: null);
+      final post = FeedPost.fromMap({
+        'id': '1',
+        'caption': 'Elhamdülillah',
+      }, myId: null);
       expect(post.caption, 'Elhamdülillah');
     });
 
-    test('caption kolonu SELECT sonucunda yoksa boş string döner (çökme yok)', () {
-      final post = FeedPost.fromMap({'id': '1'}, myId: null);
-      expect(post.caption, '');
-    });
+    test(
+      'caption kolonu SELECT sonucunda yoksa boş string döner (çökme yok)',
+      () {
+        final post = FeedPost.fromMap({'id': '1'}, myId: null);
+        expect(post.caption, '');
+      },
+    );
   });
 
   group('ReelCaption', () {
@@ -43,25 +49,35 @@ void main() {
       ),
     );
 
-    testWidgets('uzun açıklama taşıyorsa 2 satır gösterir, dokunca 8 satıra genişler, tekrar dokunca 2ye döner', (
-      tester,
-    ) async {
-      await tester.pumpWidget(dolgula(uzunMetin));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'uzun açıklama taşıyorsa 2 satır gösterir, dokunca 8 satıra genişler, tekrar dokunca 2ye döner',
+      (tester) async {
+        await tester.pumpWidget(dolgula(uzunMetin));
+        await tester.pumpAndSettle();
 
-      final metinKey = find.byKey(const Key('reel_caption_text'));
-      final butonKey = find.byKey(const Key('reel_caption_toggle'));
+        final metinKey = find.byKey(const Key('reel_caption_text'));
+        final butonKey = find.byKey(const Key('reel_caption_toggle'));
 
-      expect(tester.widget<Text>(metinKey).maxLines, ReelCaption.collapsedLines);
+        expect(
+          tester.widget<Text>(metinKey).maxLines,
+          ReelCaption.collapsedLines,
+        );
 
-      await tester.tap(butonKey);
-      await tester.pumpAndSettle();
-      expect(tester.widget<Text>(metinKey).maxLines, ReelCaption.expandedLines);
+        await tester.tap(butonKey);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(metinKey).maxLines,
+          ReelCaption.expandedLines,
+        );
 
-      await tester.tap(butonKey);
-      await tester.pumpAndSettle();
-      expect(tester.widget<Text>(metinKey).maxLines, ReelCaption.collapsedLines);
-    });
+        await tester.tap(butonKey);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(metinKey).maxLines,
+          ReelCaption.collapsedLines,
+        );
+      },
+    );
 
     testWidgets(
       'kısa açıklamada taşma olmadığı için sahte genişlet affordance\'ı gösterilmez',
@@ -76,7 +92,9 @@ void main() {
       },
     );
 
-    testWidgets('etiket metni kapalıyken …devamı, açıkken daha az olur', (tester) async {
+    testWidgets('etiket metni kapalıyken …devamı, açıkken daha az olur', (
+      tester,
+    ) async {
       await tester.pumpWidget(dolgula(uzunMetin));
       await tester.pumpAndSettle();
 
@@ -96,11 +114,20 @@ void main() {
       expect(reelCaptionText(caption: '', meal: 'Meal', hasCues: true), '');
     });
     test('cue varken dolu açıklama korunur', () {
-      expect(reelCaptionText(caption: 'Not', meal: 'Meal', hasCues: true), 'Not');
+      expect(
+        reelCaptionText(caption: 'Not', meal: 'Meal', hasCues: true),
+        'Not',
+      );
     });
     test('cue yokken boş açıklama meale düşer (eski davranış)', () {
-      expect(reelCaptionText(caption: '', meal: 'Meal', hasCues: false), 'Meal');
-      expect(reelCaptionText(caption: 'Not', meal: 'Meal', hasCues: false), 'Not');
+      expect(
+        reelCaptionText(caption: '', meal: 'Meal', hasCues: false),
+        'Meal',
+      );
+      expect(
+        reelCaptionText(caption: 'Not', meal: 'Meal', hasCues: false),
+        'Not',
+      );
     });
   });
 }

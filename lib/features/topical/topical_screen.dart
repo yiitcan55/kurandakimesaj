@@ -38,15 +38,21 @@ class _TopicalScreenState extends ConsumerState<TopicalScreen> {
             const AppHeader(title: 'Konuya Göre Ayet'),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text('Ruh hâline göre ayet keşfet.',
-                  style: AppTypography.body(size: 14, color: AppColors.muted)),
+              child: Text(
+                'Ruh hâline göre ayet keşfet.',
+                style: AppTypography.body(size: 14, color: AppColors.muted),
+              ),
             ),
             Expanded(
               child: topicsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+                error: (e, _) => EmptyState(
+                  icon: PhosphorIconsRegular.warningCircle,
+                  message: '$e',
+                ),
                 data: (topics) {
-                  final current = _topic ?? (topics.isNotEmpty ? topics.first : null);
+                  final current =
+                      _topic ?? (topics.isNotEmpty ? topics.first : null);
                   return Column(
                     children: [
                       // 56 yazıyordu ama vertical:4 padding efektif 48 bırakıyordu
@@ -55,7 +61,10 @@ class _TopicalScreenState extends ConsumerState<TopicalScreen> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         clipBehavior: Clip.none,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 4,
+                        ),
                         child: Row(
                           children: [
                             for (final t in topics)
@@ -75,7 +84,9 @@ class _TopicalScreenState extends ConsumerState<TopicalScreen> {
                       else
                         const Expanded(
                           child: EmptyState(
-                              icon: PhosphorIconsRegular.brain, message: 'Konu bulunamadı.'),
+                            icon: PhosphorIconsRegular.brain,
+                            message: 'Konu bulunamadı.',
+                          ),
                         ),
                     ],
                   );
@@ -98,61 +109,94 @@ class _TopicAyahs extends ConsumerWidget {
     final async = ref.watch(topicalProvider(topic));
     return async.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
+      error: (e, _) =>
+          EmptyState(icon: PhosphorIconsRegular.warningCircle, message: '$e'),
       data: (items) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           for (final (i, a) in items.indexed)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Text(a.arabic,
-                          textAlign: TextAlign.right, style: arabicStyle(size: 24)),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(a.meal, style: AppTypography.body(size: 15.5, color: AppColors.cream)),
-                    AyahNote.fromReference(a.reference,
-                        fg: AppColors.cream, ink: AppColors.goldInk),
-                    const SizedBox(height: 10),
-                    Row(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(a.reference,
-                              style: AppTypography.body(size: 13, color: AppColors.goldInk)),
+                        Directionality(
+                          textDirection: TextDirection.rtl,
+                          child: Text(
+                            a.arabic,
+                            textAlign: TextAlign.right,
+                            style: arabicStyle(size: 24),
+                          ),
                         ),
-                        IconButton(
-                          tooltip: 'Paylaş',
-                          icon: Icon(PhosphorIconsRegular.shareNetwork, color: AppColors.goldInk, size: 20),
-                          onPressed: () => ref
-                              .read(shareServiceProvider)
-                              .shareText('${a.meal}\n(${a.reference})', subject: topic),
+                        const SizedBox(height: 12),
+                        Text(
+                          a.meal,
+                          style: AppTypography.body(
+                            size: 15.5,
+                            color: AppColors.cream,
+                          ),
                         ),
-                        IconButton(
-                          tooltip: 'Kaydet',
-                          icon: Icon(PhosphorIconsRegular.bookmarkSimple, color: AppColors.goldInk, size: 20),
-                          onPressed: () async {
-                            await ref.read(collectionsRepositoryProvider).add(
-                                  reference: a.reference,
-                                  arabic: a.arabic,
-                                  meal: a.meal,
+                        AyahNote.fromReference(
+                          a.reference,
+                          fg: AppColors.cream,
+                          ink: AppColors.goldInk,
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                a.reference,
+                                style: AppTypography.body(
+                                  size: 13,
+                                  color: AppColors.goldInk,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Paylaş',
+                              icon: Icon(
+                                PhosphorIconsRegular.shareNetwork,
+                                color: AppColors.goldInk,
+                                size: 20,
+                              ),
+                              onPressed: () => ref
+                                  .read(shareServiceProvider)
+                                  .shareText(
+                                    '${a.meal}\n(${a.reference})',
+                                    subject: topic,
+                                  ),
+                            ),
+                            IconButton(
+                              tooltip: 'Kaydet',
+                              icon: Icon(
+                                PhosphorIconsRegular.bookmarkSimple,
+                                color: AppColors.goldInk,
+                                size: 20,
+                              ),
+                              onPressed: () async {
+                                await ref
+                                    .read(collectionsRepositoryProvider)
+                                    .add(
+                                      reference: a.reference,
+                                      arabic: a.arabic,
+                                      meal: a.meal,
+                                    );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Koleksiyona kaydedildi.'),
+                                  ),
                                 );
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Koleksiyona kaydedildi.')),
-                            );
-                          },
+                              },
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            )
+                  ),
+                )
                 .animate(delay: ((i < 8 ? i : 8) * 45).ms)
                 .fadeIn(duration: AppDurations.normal)
                 .slideY(begin: 0.1, curve: AppDurations.easeOut),

@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gerçek içerik yüksekliği ≈111dp (konum + sonraki vakit + saat satırı).
+<!-- Yeni tasarım: başlık + vakit + büyük saat + süs ≈150dp, genişlik 4 hücre.
+     (Eski not:) Gerçek içerik yüksekliği ≈111dp idi.
      targetCellHeight Android 12+'ta VARSAYILAN yerleşim boyutudur; "1" iken
      widget eklenir eklenmez konum ve saat satırları kırpılıyordu → "2".
      minResize* olmadan kullanıcı içeriğin altına küçültebiliyor ve
      RemoteViews sessizce kırpıyor. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/prayer_widget"
-    android:minHeight="110dp"
-    android:minResizeHeight="110dp"
-    android:minResizeWidth="180dp"
-    android:minWidth="180dp"
+    android:minHeight="150dp"
+    android:minResizeHeight="150dp"
+    android:minResizeWidth="250dp"
+    android:minWidth="250dp"
     android:previewLayout="@layout/prayer_widget"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
-    android:targetCellWidth="3"
+    android:targetCellWidth="4"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:initialKeyguardLayout="@layout/prayer_widget_lock"
+    android:widgetCategory="home_screen|keyguard" />

@@ -9,14 +9,29 @@
 import 'package:flutter/widgets.dart';
 
 abstract final class PhosphorIconsRegular {
+  static const plus = IconData(0xe3d4, fontFamily: 'PhosphorRegular');
+  static const scissors = IconData(0xeae0, fontFamily: 'PhosphorRegular');
+  static const textT = IconData(0xe48a, fontFamily: 'PhosphorRegular');
+  static const musicNotes = IconData(0xe340, fontFamily: 'PhosphorRegular');
+  static const minus = IconData(0xe32a, fontFamily: 'PhosphorRegular');
+  static const caretUp = IconData(0xe13c, fontFamily: 'PhosphorRegular');
   static const alignBottom = IconData(0xe506, fontFamily: 'PhosphorRegular');
-  static const alignCenterVertical = IconData(0xe50c, fontFamily: 'PhosphorRegular');
+  static const alignCenterVertical = IconData(
+    0xe50c,
+    fontFamily: 'PhosphorRegular',
+  );
   static const alignTop = IconData(0xe512, fontFamily: 'PhosphorRegular');
   static const arrowClockwise = IconData(0xe036, fontFamily: 'PhosphorRegular');
-  static const arrowCounterClockwise = IconData(0xe038, fontFamily: 'PhosphorRegular');
+  static const arrowCounterClockwise = IconData(
+    0xe038,
+    fontFamily: 'PhosphorRegular',
+  );
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorRegular');
   static const arrowSquareOut = IconData(0xe5de, fontFamily: 'PhosphorRegular');
-  static const arrowsClockwise = IconData(0xe094, fontFamily: 'PhosphorRegular');
+  static const arrowsClockwise = IconData(
+    0xe094,
+    fontFamily: 'PhosphorRegular',
+  );
   static const bellRinging = IconData(0xe5e8, fontFamily: 'PhosphorRegular');
   static const bookOpen = IconData(0xe0e6, fontFamily: 'PhosphorRegular');
   static const bookmarkSimple = IconData(0xe0ea, fontFamily: 'PhosphorRegular');
@@ -39,8 +54,14 @@ abstract final class PhosphorIconsRegular {
   static const cornersIn = IconData(0xe1ce, fontFamily: 'PhosphorRegular');
   static const cornersOut = IconData(0xe1d0, fontFamily: 'PhosphorRegular');
   static const crosshair = IconData(0xe1d6, fontFamily: 'PhosphorRegular');
-  static const deviceMobileSlash = IconData(0xee46, fontFamily: 'PhosphorRegular');
-  static const dotsThreeVertical = IconData(0xe208, fontFamily: 'PhosphorRegular');
+  static const deviceMobileSlash = IconData(
+    0xee46,
+    fontFamily: 'PhosphorRegular',
+  );
+  static const dotsThreeVertical = IconData(
+    0xe208,
+    fontFamily: 'PhosphorRegular',
+  );
   static const downloadSimple = IconData(0xe20c, fontFamily: 'PhosphorRegular');
   static const earSlash = IconData(0xe70e, fontFamily: 'PhosphorRegular');
   static const envelopeSimple = IconData(0xe218, fontFamily: 'PhosphorRegular');
@@ -69,12 +90,22 @@ abstract final class PhosphorIconsRegular {
   static const lock = IconData(0xe2fa, fontFamily: 'PhosphorRegular');
   static const lockOpen = IconData(0xe306, fontFamily: 'PhosphorRegular');
   static const magicWand = IconData(0xe6b6, fontFamily: 'PhosphorRegular');
-  static const magnifyingGlass = IconData(0xe30c, fontFamily: 'PhosphorRegular');
-  static const magnifyingGlassMinus = IconData(0xe30e, fontFamily: 'PhosphorRegular');
+  static const leaf = IconData(0xe2da, fontFamily: 'PhosphorRegular');
+  static const magnifyingGlass = IconData(
+    0xe30c,
+    fontFamily: 'PhosphorRegular',
+  );
+  static const magnifyingGlassMinus = IconData(
+    0xe30e,
+    fontFamily: 'PhosphorRegular',
+  );
   static const mapPin = IconData(0xe316, fontFamily: 'PhosphorRegular');
   static const mapTrifold = IconData(0xe31a, fontFamily: 'PhosphorRegular');
   static const microphone = IconData(0xe326, fontFamily: 'PhosphorRegular');
-  static const microphoneSlash = IconData(0xe328, fontFamily: 'PhosphorRegular');
+  static const microphoneSlash = IconData(
+    0xe328,
+    fontFamily: 'PhosphorRegular',
+  );
   static const minusCircle = IconData(0xe32c, fontFamily: 'PhosphorRegular');
   static const monitorPlay = IconData(0xe58c, fontFamily: 'PhosphorRegular');
   static const moon = IconData(0xe330, fontFamily: 'PhosphorRegular');
@@ -82,6 +113,7 @@ abstract final class PhosphorIconsRegular {
   static const mosque = IconData(0xecee, fontFamily: 'PhosphorRegular');
   static const notePencil = IconData(0xe34c, fontFamily: 'PhosphorRegular');
   static const pauseCircle = IconData(0xe3a0, fontFamily: 'PhosphorRegular');
+  static const palette = IconData(0xe6c8, fontFamily: 'PhosphorRegular');
   static const pencilSimple = IconData(0xe3b4, fontFamily: 'PhosphorRegular');
   static const playCircle = IconData(0xe3d2, fontFamily: 'PhosphorRegular');
   static const plusCircle = IconData(0xe3d6, fontFamily: 'PhosphorRegular');
@@ -95,7 +127,10 @@ abstract final class PhosphorIconsRegular {
   static const shieldCheck = IconData(0xe40c, fontFamily: 'PhosphorRegular');
   static const shieldWarning = IconData(0xe412, fontFamily: 'PhosphorRegular');
   static const signIn = IconData(0xe428, fontFamily: 'PhosphorRegular');
-  static const slidersHorizontal = IconData(0xe434, fontFamily: 'PhosphorRegular');
+  static const slidersHorizontal = IconData(
+    0xe434,
+    fontFamily: 'PhosphorRegular',
+  );
   static const sparkle = IconData(0xe6a2, fontFamily: 'PhosphorRegular');
   static const speakerHigh = IconData(0xe44a, fontFamily: 'PhosphorRegular');
   static const speakerSlash = IconData(0xe45a, fontFamily: 'PhosphorRegular');
@@ -114,13 +149,23 @@ abstract final class PhosphorIconsRegular {
   static const trophy = IconData(0xe67e, fontFamily: 'PhosphorRegular');
   static const uploadSimple = IconData(0xe4c0, fontFamily: 'PhosphorRegular');
   static const user = IconData(0xe4c2, fontFamily: 'PhosphorRegular');
+  static const userCircle = IconData(0xe4c4, fontFamily: 'PhosphorRegular');
+  static const eye = IconData(0xe220, fontFamily: 'PhosphorRegular');
+  static const eyeSlash = IconData(0xe224, fontFamily: 'PhosphorRegular');
+  static const dotsSixVertical = IconData(
+    0xeae2,
+    fontFamily: 'PhosphorRegular',
+  );
   static const userCheck = IconData(0xeafa, fontFamily: 'PhosphorRegular');
   static const userMinus = IconData(0xe4ce, fontFamily: 'PhosphorRegular');
   static const userSound = IconData(0xeca8, fontFamily: 'PhosphorRegular');
   static const users = IconData(0xe4d6, fontFamily: 'PhosphorRegular');
   static const usersThree = IconData(0xe68e, fontFamily: 'PhosphorRegular');
   static const videoCamera = IconData(0xe4da, fontFamily: 'PhosphorRegular');
-  static const videoCameraSlash = IconData(0xe4dc, fontFamily: 'PhosphorRegular');
+  static const videoCameraSlash = IconData(
+    0xe4dc,
+    fontFamily: 'PhosphorRegular',
+  );
   static const warning = IconData(0xe4e0, fontFamily: 'PhosphorRegular');
   static const warningCircle = IconData(0xe4e2, fontFamily: 'PhosphorRegular');
   static const wifiSlash = IconData(0xe4f2, fontFamily: 'PhosphorRegular');
@@ -129,6 +174,7 @@ abstract final class PhosphorIconsRegular {
 
 abstract final class PhosphorIconsFill {
   static const bookmarkSimple = IconData(0xe0ea, fontFamily: 'PhosphorFill');
+  static const camera = IconData(0xe10e, fontFamily: 'PhosphorFill');
   static const checkCircle = IconData(0xe184, fontFamily: 'PhosphorFill');
   static const clock = IconData(0xe19a, fontFamily: 'PhosphorFill');
   static const compass = IconData(0xe1c8, fontFamily: 'PhosphorFill');

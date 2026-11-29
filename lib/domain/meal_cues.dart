@@ -8,7 +8,11 @@ const int kMealCueMax = 60;
 enum MealCueStyle {
   standard('default', 'Varsayılan'),
   large('large', 'Büyük'),
-  arabic('arabic', 'Arapça + Meal');
+  arabic('arabic', 'Arapça + Meal'),
+  arabicOnly('arabic_only', 'Yalnız Arapça');
+
+  bool get showsArabic => this == arabic || this == arabicOnly;
+  bool get showsMeal => this != arabicOnly;
 
   const MealCueStyle(this.db, this.label);
   final String db;

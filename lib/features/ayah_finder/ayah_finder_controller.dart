@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/backend_repositories.dart';
+import '../../data/meal_video_store.dart';
 import '../../domain/models.dart';
 
 /// Ayet Bulucu durumu — null: henüz arama yok. Mantık burada, View saf.
@@ -35,6 +36,46 @@ class AyahFinderController extends AsyncNotifier<AyahFinderResult?> {
     });
   }
 
+  /// Galeriden tilavet videosu seç → ayetleri bul (Meal ve Tefsir Bul).
+  Future<void> fromGalleryVideo() async {
+    final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (file == null) return;
+    await fromVideo(file.path);
+  }
+
+  /// Videodaki tilaveti cihazın ses tanıyıcısıyla tanır. Video yayınlanmaz;
+  /// önbellekteki kopyası arama biter bitmez silinir.
+  Future<void> fromVideo(String path) async {
+    state = const AsyncValue.loading();
+    final store = ref.read(mealVideoStoreProvider);
+    state = await AsyncValue.guard(() async {
+      try {
+        final f = File(path);
+        if (!f.existsSync()) {
+          return const AyahFinderResult(
+            status: AyahFinderStatus.error,
+            errorCode: 'video_missing',
+          );
+        }
+        if (f.lengthSync() > kAyahVideoMaxBytes) {
+          return const AyahFinderResult(
+            status: AyahFinderStatus.error,
+            errorCode: 'file_too_large',
+          );
+        }
+        return await _repo.findFromVideo(path);
+      } finally {
+        await store.discard(path);
+      }
+    });
+  }
+
+  /// Paylaşılan bağlantı: uygulama video indirmez (App Store 5.2.3) →
+  /// ekranda "videoyu cihazına kaydet" yönlendirmesi gösterilir.
+  void showLinkHint() => state = const AsyncValue.data(
+    AyahFinderResult(status: AyahFinderStatus.error, errorCode: 'link_shared'),
+  );
+
   String _guessMime(String path) {
     final p = path.toLowerCase();
     if (p.endsWith('.png')) return 'image/png';
@@ -45,7 +86,8 @@ class AyahFinderController extends AsyncNotifier<AyahFinderResult?> {
 
 final ayahFinderProvider =
     AsyncNotifierProvider<AyahFinderController, AyahFinderResult?>(
-        AyahFinderController.new);
+      AyahFinderController.new,
+    );
 
 /// Paylaş menüsünden gelen girdi (Faz 3). `app.dart` `set` ile yazar,
 /// AyahFinderScreen bir kez okuyup `clear()` ile null'a çeker.
@@ -62,9 +104,8 @@ class SharedAyahInputNotifier extends Notifier<SharedAyahInput?> {
 
 final sharedAyahInputProvider =
     NotifierProvider<SharedAyahInputNotifier, SharedAyahInput?>(
-        SharedAyahInputNotifier.new);
+      SharedAyahInputNotifier.new,
+    );
 
-/// Paylaşılan girdinin gideceği rota: görsel Ayet Bul'a, video ve bağlantı
-/// Meal Düzenle'ye (bağlantıya orada "videoyu kaydet" yönlendirmesi gösterilir).
-String sharedRouteFor(SharedAyahInput input) =>
-    (input.imagePath ?? '').isNotEmpty ? '/ayah-finder' : '/meal-edit';
+/// Paylaşılan her girdi (görsel, video, bağlantı) Meal ve Tefsir Bul'a gider.
+String sharedRouteFor(SharedAyahInput input) => '/ayah-finder';
