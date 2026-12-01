@@ -78,7 +78,7 @@ class ContentRepository implements IContentRepository {
       final remote = await _api.fetchSurah(surahNumber);
       if (remote.isNotEmpty) {
         await _cacheAyahs(surahNumber, remote);
-        return _selectAyahs(surahNumber);
+        return await _selectAyahs(surahNumber);
       }
     } catch (_) {
       // Ağ yok / API hatası. Elde (kısmi de olsa) cache varsa onu döndür

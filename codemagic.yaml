@@ -49,13 +49,12 @@ ADMOB_APP_ID_IOS = %s
       - name: Build signed IPA
         script: |
           flutter build ipa --release \
-            --build-name=1.0.4 \
+            --build-name=1.0.5 \
             --build-number="$PROJECT_BUILD_NUMBER" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
             --dart-define=GOOGLE_IOS_CLIENT_ID="$GOOGLE_IOS_CLIENT_ID" \
-            --dart-define=ADMOB_NATIVE_IOS="$ADMOB_NATIVE_IOS" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa

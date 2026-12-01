@@ -435,7 +435,7 @@ class _LayerRow extends StatelessWidget {
     VideoLayer l =>
       'Galeri videosu · ${l.durationSec.toStringAsFixed(1)} sn'
           '${l.sound ? ' · sesli' : ''}',
-    AudioLayer l => 'Ayrılan ses · ${l.durationSec.toStringAsFixed(1)} sn',
+    AudioLayer l => 'Ses · ${l.durationSec.toStringAsFixed(1)} sn',
     StickerLayer l => l.key,
     BoxLayer _ => 'Arka plan kutusu',
   };
@@ -570,7 +570,7 @@ class _LayerPropertiesState extends ConsumerState<_LayerProperties> {
     // Ses katmanının görüntüsü yok: yalnız zamanı (izden) ve silme var.
     if (l is AudioLayer) {
       return Text(
-        'Ayrılan ses · ${l.durationSec.toStringAsFixed(1)} sn. Başlangıcını '
+        'Ses · ${l.durationSec.toStringAsFixed(1)} sn. Başlangıcını '
         'aşağıdaki zaman izinden kaydır; silmek için satırdaki çöp kutusu.',
         style: AppTypography.body(size: 13, color: AppColors.muted),
       );

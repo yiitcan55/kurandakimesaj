@@ -79,6 +79,7 @@ class _FakeSocialRepository implements ISocialRepository {
     Uint8List bytes, {
     required bool isVideo,
     void Function(double)? onProgress,
+    String? audioExt,
   }) async => 'https://example.com/media.${isVideo ? 'mp4' : 'png'}';
 
   @override

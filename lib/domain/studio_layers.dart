@@ -1023,3 +1023,10 @@ List<AyahLayer> recitationAyahLayers(
       ),
   ];
 }
+
+/// Kullanıcının yüklediği ses dosyasının uzantısı (`mp3` / `m4a` / `aac`);
+/// başka bir şeyse (ör. videodan ayrılan `.mp4`) null.
+String? userAudioExt(String path) {
+  final m = RegExp(r'\.(mp3|m4a|aac)$', caseSensitive: false).firstMatch(path);
+  return m?.group(1)!.toLowerCase();
+}

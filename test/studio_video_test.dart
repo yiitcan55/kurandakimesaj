@@ -331,7 +331,7 @@ void main() {
 
       expect(split.calls, [true]); // yalnız ses izi istendi
       expect(find.byKey(const Key('media_video')), findsNothing);
-      expect(find.textContaining('Ayrılan ses'), findsOneWidget);
+      expect(find.textContaining('Ses · 7.0 sn'), findsOneWidget);
       final layers = ProviderScope.containerOf(
         tester.element(find.byType(StudioScreen)),
       ).read(studioLayersProvider).layers;

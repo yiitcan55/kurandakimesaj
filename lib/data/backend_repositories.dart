@@ -643,10 +643,14 @@ abstract interface class ISocialRepository {
   ///
   /// [onProgress] gönderilen bayt oranını (0..1) bildirir — arka plan yükleme
   /// bandı (`reel_upload_queue.dart`) için.
+  ///
+  /// [audioExt] (`mp3` / `m4a` / `aac`): kullanıcının yüklediği ses dosyası —
+  /// kendi uzantısı ve türüyle saklanır (iOS oynatıcısı uzantıya bakar).
   Future<String> uploadPostMedia(
     Uint8List bytes, {
     required bool isVideo,
     void Function(double)? onProgress,
+    String? audioExt,
   });
 
   Future<void> createPost({
@@ -904,6 +908,7 @@ class SocialRepository implements ISocialRepository {
     Uint8List bytes, {
     required bool isVideo,
     void Function(double)? onProgress,
+    String? audioExt,
   }) async {
     final c = _client;
     final uid = c?.auth.currentUser?.id;
@@ -917,12 +922,18 @@ class SocialRepository implements ISocialRepository {
     if (bytes.lengthInBytes > kAyahVideoMaxBytes) {
       throw StateError('Dosya çok büyük (en fazla 20 MB).');
     }
+    final (ext, mime) = switch (audioExt) {
+      'mp3' => ('mp3', 'audio/mpeg'),
+      'm4a' => ('m4a', 'audio/mp4'),
+      'aac' => ('aac', 'audio/aac'),
+      _ => isVideo ? ('mp4', 'video/mp4') : ('png', 'image/png'),
+    };
     // Yol '<uid>/...' olmalı: bucket RLS'i sahiplik için bunu şart koşar.
     // Rastgele son ek: aynı milisaniyede başlayan iki yükleme (x-upsert:false)
     // 409 ile çakışmasın.
     final path =
         '$uid/${DateTime.now().millisecondsSinceEpoch}-'
-        '${_rand.nextInt(1 << 32).toRadixString(36)}.${isVideo ? 'mp4' : 'png'}';
+        '${_rand.nextInt(1 << 32).toRadixString(36)}.$ext';
     // storage_client'ın uploadBinary'si ilerleme bildirmiyor → aynı uç noktaya
     // (`POST /object/<bucket>/<path>`, aynı RLS) dio ile ham gövde gönderilir.
     // Token her istekte taze okunur: uzun yüklemede oturum yenilenmiş olabilir.
@@ -938,7 +949,7 @@ class SocialRepository implements ISocialRepository {
                   h.key.toLowerCase() != 'authorization')
                 h.key: h.value,
             'Authorization': 'Bearer $token',
-            dio.Headers.contentTypeHeader: isVideo ? 'video/mp4' : 'image/png',
+            dio.Headers.contentTypeHeader: mime,
             dio.Headers.contentLengthHeader: bytes.length,
             'cache-control': 'max-age=3600',
             'x-upsert': 'false',

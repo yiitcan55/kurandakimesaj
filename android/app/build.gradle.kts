@@ -33,9 +33,10 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
-        // AdMob uygulama kimliği: Codemagic/ortam değişkeni; yoksa Google test kimliği.
+        // AdMob uygulama kimliği (gizli değil). Ortam değişkeni ezer.
+        // Debug'da da gerçek kimlik zararsız: reklam birimi debug'da TEST birimi (app_config.dart).
         manifestPlaceholders["admobAppId"] =
-            System.getenv("ADMOB_APP_ID_ANDROID") ?: "ca-app-pub-3940256099942544~3347511713"
+            System.getenv("ADMOB_APP_ID_ANDROID") ?: "ca-app-pub-1027193102208548~4506082481"
     }
 
     signingConfigs {

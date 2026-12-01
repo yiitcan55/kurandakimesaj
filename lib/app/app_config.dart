@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
 /// Derleme zamanı yapılandırması (tek tipli kaynak).
 ///
 /// Supabase kimlik bilgileri `--dart-define` ile derleme zamanında verilir.
@@ -35,19 +37,21 @@ abstract class AppConfig {
   static bool get hasGoogleSignIn => googleWebClientId.isNotEmpty;
 
   /// AdMob Native (Reels sponsorlu sayfası) reklam birimleri. Gizli değil.
-  /// Boşsa Google'ın native VIDEO TEST birimleri kullanılır — gerçek birimler
-  /// AdMob hesabı açılınca env.json / Codemagic'e girilir.
+  /// `--dart-define` ile ezilebilir. Verilmezse: release → gerçek birim,
+  /// debug/profile → Google TEST birimi (kendi reklamına tıklama = hesap
+  /// askıya alınması riski; geliştirmede gerçek birim kullanılmaz).
   static const String _admobNativeAndroid = String.fromEnvironment(
     'ADMOB_NATIVE_ANDROID',
+    defaultValue: kReleaseMode
+        ? 'ca-app-pub-1027193102208548/5273590433'
+        : 'ca-app-pub-3940256099942544/1044960115',
   );
   static const String _admobNativeIos = String.fromEnvironment(
     'ADMOB_NATIVE_IOS',
+    defaultValue: kReleaseMode
+        ? 'ca-app-pub-1027193102208548/5138179866'
+        : 'ca-app-pub-3940256099942544/2521693316',
   );
-  static String admobNativeUnit({required bool ios}) => ios
-      ? (_admobNativeIos.isEmpty
-            ? 'ca-app-pub-3940256099942544/2521693316'
-            : _admobNativeIos)
-      : (_admobNativeAndroid.isEmpty
-            ? 'ca-app-pub-3940256099942544/1044960115'
-            : _admobNativeAndroid);
+  static String admobNativeUnit({required bool ios}) =>
+      ios ? _admobNativeIos : _admobNativeAndroid;
 }

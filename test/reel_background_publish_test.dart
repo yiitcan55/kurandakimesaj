@@ -37,6 +37,7 @@ class GatedSocialRepository extends RecordingSocialRepository {
     Uint8List bytes, {
     required bool isVideo,
     void Function(double)? onProgress,
+    String? audioExt,
   }) async {
     onProgress?.call(0.5);
     await gate.future;
@@ -44,6 +45,7 @@ class GatedSocialRepository extends RecordingSocialRepository {
       bytes,
       isVideo: isVideo,
       onProgress: onProgress,
+      audioExt: audioExt,
     );
   }
 }

@@ -27,6 +27,7 @@ class RecordingSocialRepository implements ISocialRepository {
     Uint8List bytes, {
     required bool isVideo,
     void Function(double)? onProgress,
+    String? audioExt,
   }) async {
     onProgress?.call(1);
     uploads.add(isVideo);

@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
+
 import '../../data/ayah_audio.dart';
 import '../../data/local/app_database.dart' show Ayah;
 import '../../data/repositories.dart';
@@ -144,7 +146,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
 
   /// Eski kart altyazısı (`card_style`) — yeni gönderide metni tilavet ayet
   /// katmanları taşır; kart çizilmez.
-  bool _mealOverlay = false;
+  final bool _mealOverlay = false;
 
   /// Tilavetle eklenen ayet katmanları (tilavet değişince/kalkınca silinir).
   final List<String> _recitationLayerIds = [];
@@ -197,10 +199,10 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
   bool _splitting = false;
 
   // Meal altyazısı biçimi (tilavet açıkken; `card_style` olarak yayınlanır).
-  double _fontSize = 22.0;
-  Color _textColor = Colors.white;
-  String _fontFamily = 'DM Sans';
-  CardTextPos _textPosition = CardTextPos.center;
+  final double _fontSize = 22.0;
+  final Color _textColor = Colors.white;
+  final String _fontFamily = 'DM Sans';
+  final CardTextPos _textPosition = CardTextPos.center;
 
   // Boyut modu: true = Story (9:16), false = Kare (1:1)
   bool _storyMode = true;
@@ -871,6 +873,37 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     });
   }
 
+  /// Cihazdan ses dosyası (mp3 / m4a / aac) → ses katmanı (karışımda çalar,
+  /// moderatör onay kartında dinler). Telif onayı yayında zaten şart.
+  Future<void> _pickAudioFile() async {
+    final f = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['mp3', 'm4a', 'aac'],
+    );
+    final path = f?.path;
+    if (path == null || !mounted) return;
+    if (userAudioExt(path) == null) {
+      _snack('Yalnız MP3, M4A ya da AAC ses dosyası yüklenebilir.');
+      return;
+    }
+    if (File(path).lengthSync() > kAyahVideoMaxBytes) {
+      _snack("Ses dosyası 20 MB'tan büyük olamaz.");
+      return;
+    }
+    final sec = (await ref.read(reelAudioServiceProvider).probeDurations([
+      Uri.file(path).toString(),
+    ])).first;
+    if (!mounted) return;
+    if (sec <= 0) {
+      _snack('Ses dosyası okunamadı.');
+      return;
+    }
+    if (_audioLayersFull()) return;
+    if (_addAudioLayer(path, sec, startSec: 0)) {
+      _snack("Ses eklendi; Katmanlar'da zamanını kaydırabilirsin.");
+    }
+  }
+
   Future<void> _pickMusic(ReelAudioTrack t) async {
     _stopPlayback();
     _clearRecitationLayers();
@@ -1374,6 +1407,12 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
               label: Text(_ayahMode ? 'Ayetleri değiştir' : 'Ayet Seç'),
               selected: _audioMode == _AudioMode.ayah,
               onSelected: _loadingAyahs ? null : (_) => _pickAyahs(),
+            ),
+            ActionChip(
+              key: const Key('studio_upload_audio'),
+              avatar: const Icon(PhosphorIconsRegular.uploadSimple, size: 16),
+              label: const Text('Ses dosyası yükle'),
+              onPressed: _splitting ? null : _pickAudioFile,
             ),
           ],
         ),
@@ -1983,10 +2022,15 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     return ReelUploadTask(
       run: (report) async {
         var done = 0;
-        Future<String> upload(Uint8List b, {required bool isVideo}) async {
+        Future<String> upload(
+          Uint8List b, {
+          required bool isVideo,
+          String? audioExt,
+        }) async {
           final url = await repo.uploadPostMedia(
             b,
             isVideo: isVideo,
+            audioExt: audioExt,
             onProgress: (p) => report((done + p * b.length) / total * 0.95),
           );
           done += b.length;
@@ -2002,6 +2046,11 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
             layerUrls[i] = await upload(
               b,
               isVideo: layers[i] is VideoLayer || layers[i] is AudioLayer,
+              // Kullanıcının yüklediği ses kendi uzantısıyla (ayrılan ses mp4).
+              audioExt: switch (layers[i]) {
+                final AudioLayer a => userAudioExt(a.url),
+                _ => null,
+              },
             );
           } else {
             done += b.length;

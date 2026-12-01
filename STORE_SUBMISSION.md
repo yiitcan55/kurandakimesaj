@@ -79,7 +79,7 @@ ayet,sure,dua,zikir,tesbih,ezan,ibadet,hatim,cüz,hizb,tecvid,imsakiye,oruç,esm
 ### Tanıtım metni — 148/170 karakter
 
 ```text
-Kur'an'ı çevrimdışı oku, ibadetini takip et. Görsel veya kısa tilavet videosundaki ayeti bul, ayet kartını PNG olarak paylaş. Ücretsiz ve reklamsız.
+Kur'an'ı çevrimdışı oku, ibadetini takip et. Görsel veya kısa tilavet videosundaki ayeti bul, ayet kartını PNG olarak paylaş. Ücretsiz.
 ```
 
 ### Açıklama — 4.000 karakter sınırının altında
@@ -113,7 +113,7 @@ Zekât hesaplama, cami bulma, bağış bağlantıları, rüya tabiri ve kişisel
 
 Rüya yorumları ve zekât hesaplamaları bilgilendirme amaçlıdır; kesin dini hüküm veya mali danışmanlık değildir.
 
-Uygulama ücretsiz ve reklamsızdır.
+Uygulama ücretsizdir.
 ```
 
 ### Kategori ve telif
@@ -130,7 +130,7 @@ Apple telif işaretini arayüzde eklediği için alana ayrıca `©` yazılmaz. `
 
 - Privacy Policy URL: `https://yiitcan55.github.io/kurandakimesaj-legal/privacy.html`
 - Support URL: `https://yiitcan55.github.io/kurandakimesaj-legal/support.html`
-- Marketing URL: ilk sürümde boş bırakılabilir.
+- Marketing URL: `https://yiitcan55.github.io` (AdMob iOS app-ads.txt'yi buradan okur; dosya: `https://yiitcan55.github.io/app-ads.txt`)
 
 ### Yaş derecelendirmesi
 
@@ -140,7 +140,9 @@ Beklenen sonuç: **13+** (App Store Connect'in güncel yaş derecelendirme siste
 - Social Media: Yes
 - Messaging and Chat: Yes
 - Unrestricted Web Access: No
-- Advertising: No
+- Advertising: Yes (1.0.5'ten itibaren AdMob)
+- Shared Location: No
+- Dating and Relationships: No
 - Parental Controls: No
 - Age Assurance: No
 - Mature or Suggestive Themes: Infrequent
@@ -151,7 +153,16 @@ Formun ürettiği nihai derece App Store Connect'te ayrıca doğrulanmalıdır.
 
 ## 5. App Privacy beyanı
 
-Tracking: **No**. Aşağıdaki verilerin amacı **App Functionality** olarak seçilir.
+Aşağıdaki ilk tablodaki verilerin amacı **App Functionality** olarak seçilir. 1.0.5'te AdMob için eklenenler (2026-11-30, App Store Connect'te yayımlandı):
+
+| Apple veri türü | Amaç | Kullanıcıya bağlı | İzleme |
+|---|---|---:|---:|
+| Device ID | Third-Party Advertising, Analytics | Hayır | Evet |
+| Advertising Data | Third-Party Advertising, Analytics | Hayır | Evet |
+| Coarse Location | Third-Party Advertising | Hayır | Evet |
+| Crash Data, Performance Data | Analytics | Hayır | Hayır |
+
+Uygulamaya ait veriler:
 
 | Apple veri türü | Toplanıyor | Kullanıcıya bağlı |
 |---|---:|---:|
@@ -209,3 +220,10 @@ Bu nedenle ayrı `appstore_credentials` environment grubuna veya yeni bir `.p8` 
 - `SUPABASE_ANON_KEY` — canlı anon/publishable key, Secure
 
 İş akışı sırasıyla paketleri alır, analiz ve testleri çalıştırır, App Store imzalama dosyalarını hazırlar, IPA üretir ve App Store Connect'e yükler. İlk güvenli koşuda `submit_to_testflight: false` ve `submit_to_app_store: false` bırakılmıştır; bu yalnızca imzalı binary yükler, otomatik inceleme başlatmaz.
+
+## Reklam (AdMob) beyanları — 1.0.5 (2026-11-30)
+
+- AdMob yayıncı: `pub-1027193102208548`. app-ads.txt: `https://yiitcan55.github.io/app-ads.txt` (depo `yiitcan55/yiitcan55.github.io`).
+- **Play Console:** Web sitesi `https://yiitcan55.github.io`; Reklamlar = Evet; Reklam kimliği = Evet (Reklam/pazarlama, Analiz); Veri güvenliği: cihaz kimliği, uygulama etkileşimleri (zorunlu), kilitlenme/tanılama, yaklaşık konum (AdMob) eklendi; hedef kitle 13+; yapay zekâ beyanı Evet (simge, özellik grafiği, 6 telefon + 6 tablet ekran görüntüsü). Bu değişiklikler Yayın özeti'nde bekliyor — 1.0.5 AAB ile birlikte gönderilecek.
+- **App Store Connect:** gizlilik etiketi yayımlandı (yukarıdaki tablo); 1.0.5 sürümünde Pazarlama URL'si, açıklama ve yaş derecesi güncellendi; promosyon metni "Ücretsiz.".
+- AdMob engellenen hassas kategoriler: Din, Alkol, Kumar, Flört, Cinsellik, Siyaset, Kozmetik prosedürler. GDPR + IDFA mesajları İngilizce + Türkçe.

@@ -1,7 +1,7 @@
 # Gizlilik Politikası — Kur'an'da ki Mesaj
 
-**Son güncelleme:** 8 Kasım 2026
-**Geçerli sürüm:** 1.0.0
+**Son güncelleme:** 30 Kasım 2026
+**Geçerli sürüm:** 1.0.5
 
 ---
 
@@ -52,10 +52,13 @@ Uygulama, yalnızca işlevlerini yerine getirmek için gerekli olan verileri iş
 - **Toplanan:** Bildirim izni durumu (kişisel veri içermez).
 - **Amaç:** Ezan/namaz vakti, dua hatırlatıcıları ve dini gün/kandil bildirimleri. Bu bildirimler cihazınızda yerel olarak zamanlanır.
 
-### 2.7 Toplamadığımız Veriler
-- Reklam kimliği veya reklam izleme **kullanmıyoruz**.
+### 2.7 Reklamlar (Google AdMob)
+- Uygulama ücretsizdir ve Google AdMob aracılığıyla reklam gösterir (Reels akışında "Sponsorlu" etiketli).
+- AdMob; reklam kimliği (Android Reklam Kimliği / iOS IDFA), cihaz bilgisi, IP adresi ve reklam etkileşimleri gibi verileri reklam sunumu, ölçümü ve dolandırıcılığın önlenmesi amacıyla işleyebilir.
+- iOS'ta izin vermediğiniz sürece IDFA kullanılmaz; kişiselleştirilmemiş reklam gösterilir. AB/BK kullanıcılarından onay Google'ın onay formuyla alınır; tercihinizi uygulama içinden değiştirebilirsiniz.
+- Android'de reklam kimliğinizi Ayarlar > Google > Reklamlar bölümünden sıfırlayabilir ya da silebilirsiniz.
+- Google'ın veri kullanımı: https://policies.google.com/technologies/partner-sites
 - Verilerinizi **satmıyoruz**.
-- Üçüncü taraf reklam ağlarıyla **paylaşmıyoruz**.
 
 ---
 
@@ -83,6 +86,7 @@ Uygulama, işlevlerini sağlamak için aşağıdaki altyapı hizmetlerini kullan
 |--------|------|---------------------|
 | **Supabase** | Kimlik doğrulama, veritabanı, içerik depolama | https://supabase.com/privacy |
 | **Google Gemini** | Kullanıcının seçtiği görselden Arapça metin çıkarma | https://policies.google.com/privacy |
+| **Google AdMob** | Reklam gösterimi ve ölçümü | https://policies.google.com/privacy |
 | **Apple (App Store / iOS servisleri)** | Uygulama dağıtımı ve yerel bildirimler | https://www.apple.com/legal/privacy/ |
 
 Bu sağlayıcılar yalnızca hizmeti sunmak için gerekli verilere erişir ve kendi gizlilik politikalarına tabidir.

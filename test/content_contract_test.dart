@@ -150,10 +150,12 @@ void main() {
           errors.add('$where: atıf çözülemedi veya ayet yok');
           continue;
         }
-        if (!txt.$1.contains(_arabic(ar)))
+        if (!txt.$1.contains(_arabic(ar))) {
           errors.add('$where: Arapça Kur\'an metniyle eşleşmiyor');
-        if (!txt.$2.contains(_ws(meal)))
+        }
+        if (!txt.$2.contains(_ws(meal))) {
           errors.add('$where: meal Diyanet meali değil (birebir alınmalı)');
+        }
         _checkText(where, meal, errors);
       }
       expect(errors, isEmpty, reason: '\n${errors.join('\n')}');
