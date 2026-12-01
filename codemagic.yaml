@@ -42,9 +42,7 @@ workflows:
       - name: AdMob app ID (iOS)
         script: |
           if [ -n "$ADMOB_APP_ID_IOS" ]; then
-            printf '
-ADMOB_APP_ID_IOS = %s
-' "$ADMOB_APP_ID_IOS" >> ios/Flutter/Release.xcconfig
+            printf '\nADMOB_APP_ID_IOS = %s\n' "$ADMOB_APP_ID_IOS" >> ios/Flutter/Release.xcconfig
           fi
       - name: Build signed IPA
         script: |
