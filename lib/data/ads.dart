@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:app_tracking_transparency/app_tracking_transparency.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -75,6 +77,9 @@ abstract class AdsService {
   static Future<bool> _run() async {
     if (!_isMobile) return false;
     try {
+      // Apple 5.1.2(i): ATT, UMP çerez formundan ve reklam SDK'sından önce.
+      // Red → IDFA yok, AdMob kişiselleştirmesiz reklam verir.
+      if (Platform.isIOS) await _requestTracking();
       await _requestConsent();
       if (!await ConsentInformation.instance.canRequestAds()) return false;
       await MobileAds.instance.updateRequestConfiguration(
@@ -87,6 +92,16 @@ abstract class AdsService {
     } catch (e) {
       debugPrint('AdsService.init: $e');
       return false;
+    }
+  }
+
+  static Future<void> _requestTracking() async {
+    // İstem yalnız uygulama etkinken görünür: ilk kare çizilene dek bekle.
+    await WidgetsBinding.instance.endOfFrame;
+    if (await AppTrackingTransparency.trackingAuthorizationStatus ==
+        TrackingStatus.notDetermined) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await AppTrackingTransparency.requestTrackingAuthorization();
     }
   }
 

@@ -335,3 +335,8 @@
 - (2026-12-01, akşam) **iOS 1.0.5 (12) Apple 2.5.4 ile reddedildi** (UIBackgroundModes audio, inceleyen arka planda ses çalamamış; "bug fix submission" — cevapla onaylanabilir). Kullanıcı iPhone'da kayıt çekti (https://www.youtube.com/watch?v=48YnNus3fEo, arka planda tilavet çalıyor); Resolution Center'a cevap verildi, inceleme notuna BACKGROUND AUDIO satırı eklendi (3.791/4.000). Yeniden gönderilmedi; Apple cevabı bekleniyor. "Yeniden gönderin" derse aynı build 12 gönderilir.
 - Akış gözlemi: canlıda herkese açık yalnız 3 onaylı reel → reklam (her 5 reelde) hiç gösterilmiyor; emülatör paylaşımları `pending`. Moderasyondan onay gerekli.
 - Emülatör (Medium_Phone_API_37.0) yine ANR verdi, okuyucu sesi 00:00'da takıldı → Play ön plan hizmeti videosu çekilemedi; gerçek Android cihazdan çekilmeli.
+
+## 2026-12-02 — Apple 5.1.2(i) reddi (ATT)
+- Red: UMP çerez formu (webview) ATT izni olmadan açılıyordu.
+- Çözüm: `app_tracking_transparency` eklendi; `AdsService._run` iOS'ta önce ATT, sonra UMP, sonra AdMob init (`lib/data/ads.dart`). Info.plist'te `NSUserTrackingUsageDescription` zaten vardı.
+- Build 1.0.5+10. ASC App Privacy zaten doğruydu (Device ID, Advertising Data, Coarse Location: tracking Yes). Review Notes kısa ATT notu eklendi (3997/4000 dolu). Kalan: +10 build yükle, seç, gönder.
