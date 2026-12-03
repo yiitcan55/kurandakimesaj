@@ -20,4 +20,13 @@ void main() {
     expect(widgetDeepLinkRedirect(Uri.parse('/home')), isNull);
     expect(widgetDeepLinkRedirect(Uri.parse('/prayer')), isNull);
   });
+
+  test('Supabase e-posta bağlantısı ve parola sıfırlama yönlendirmesi', () {
+    final cb = Uri.parse('io.kurandakimesaj://login-callback?code=x');
+    expect(appRedirect(cb, recovery: false), '/home');
+    expect(appRedirect(cb, recovery: true), '/reset-password');
+    expect(appRedirect(Uri.parse('/home'), recovery: true), '/reset-password');
+    expect(appRedirect(Uri.parse('/reset-password'), recovery: true), isNull);
+    expect(appRedirect(Uri.parse('/home'), recovery: false), isNull);
+  });
 }

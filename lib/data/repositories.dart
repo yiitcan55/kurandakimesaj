@@ -117,6 +117,8 @@ class AuthRepository {
       _supabase.signUpWithEmail(email, password);
   Future<void> resetPassword(String email) =>
       _supabase.resetPasswordForEmail(email);
+  Future<void> updatePassword(String password) =>
+      _supabase.updatePassword(password);
   Future<void> signInWithGoogle() => _supabase.signInWithGoogle();
   Future<void> signInWithApple() => _supabase.signInWithApple();
   Future<void> signOut() => _supabase.signOut();
@@ -147,6 +149,8 @@ String authErrorMessage(Object error) {
         return 'E-postanı doğrula. Doğrulama bağlantısı gelen kutunda.';
       case 'weak_password':
         return 'Parola en az 6 karakter olmalı.';
+      case 'same_password':
+        return 'Yeni parola eskisiyle aynı olamaz.';
       case 'over_email_send_rate_limit':
       case 'over_request_rate_limit':
         return 'Çok fazla deneme yapıldı, biraz sonra tekrar dene.';

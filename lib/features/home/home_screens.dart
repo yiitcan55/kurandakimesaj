@@ -17,6 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_config.dart';
 import '../../app/feature_catalog.dart';
+import '../../app/router.dart' show passwordRecoveryPending;
 import '../../data/backend_repositories.dart';
 import '../../data/repositories.dart';
 import '../../domain/models.dart';
@@ -2256,6 +2257,144 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           color: AppColors.goldInk,
                         ),
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Parola sıfırlama bağlantısından sonra açılır (router `passwordRecoveryPending`
+/// iken buraya yönlendirir). Oturum bağlantıyla açılmıştır; yalnız yeni parola
+/// kaydedilir.
+class ResetPasswordScreen extends ConsumerStatefulWidget {
+  const ResetPasswordScreen({super.key});
+  @override
+  ConsumerState<ResetPasswordScreen> createState() =>
+      _ResetPasswordScreenState();
+}
+
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  void _leave() {
+    passwordRecoveryPending.value = false;
+    context.go('/home');
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(authRepositoryProvider).updatePassword(_password.text);
+    } catch (e) {
+      final msg = authErrorMessage(e);
+      if (mounted) setState(() => _error = msg);
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Yeni parolan kaydedildi.')),
+    );
+    if (mounted) _leave();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppHeader(title: 'Yeni Parola'),
+            Expanded(
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    TextFormField(
+                      key: const Key('reset_password_field'),
+                      controller: _password,
+                      obscureText: true,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.newPassword],
+                      validator: (v) => (v ?? '').length < 6
+                          ? 'Parola en az 6 karakter olmalı.'
+                          : null,
+                      decoration: const InputDecoration(
+                        hintText: 'Yeni parola',
+                        labelText: 'Yeni parola',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      key: const Key('reset_confirm_field'),
+                      controller: _confirm,
+                      obscureText: true,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.newPassword],
+                      validator: (v) =>
+                          v != _password.text ? 'Parolalar eşleşmiyor.' : null,
+                      onFieldSubmitted: (_) {
+                        if (!_busy) _save();
+                      },
+                      decoration: const InputDecoration(
+                        hintText: 'Yeni parola (tekrar)',
+                        labelText: 'Yeni parola (tekrar)',
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        style: AppTypography.body(
+                          size: 13,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const Key('reset_save_button'),
+                      onPressed: _busy ? null : _save,
+                      child: _busy
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Parolayı Kaydet'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _busy ? null : _leave,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                      ),
+                      child: const Text('Vazgeç'),
                     ),
                   ],
                 ),

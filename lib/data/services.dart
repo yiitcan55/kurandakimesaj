@@ -173,6 +173,13 @@ class SupabaseService {
     await c.auth.resetPasswordForEmail(email, redirectTo: _redirectTo);
   }
 
+  /// Sıfırlama bağlantısıyla açılan oturumda yeni parolayı kaydeder.
+  Future<void> updatePassword(String password) async {
+    final c = _client;
+    if (c == null) throw StateError('Supabase yapılandırılmamış.');
+    await c.auth.updateUser(UserAttributes(password: password));
+  }
+
   /// `GoogleSignIn.instance.initialize()` süreç başına yalnızca bir kez
   /// çağrılmalı; tekrar çağrılırsa hata verir. Bu guard ile koruruz.
   bool _googleInitialized = false;

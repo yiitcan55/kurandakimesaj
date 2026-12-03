@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent;
+
+import '../data/backend_repositories.dart' show authChangesProvider;
 
 import '../features/collections/collections_screen.dart';
 import '../features/ayah_finder/ayah_finder_screen.dart';
@@ -70,12 +73,33 @@ String? widgetDeepLinkRedirect(Uri uri) {
   return uri.host == 'ayah' ? '/daily-ayah' : '/prayer';
 }
 
+/// Parola sıfırlama bağlantısıyla gelindi (Supabase `passwordRecovery`).
+/// Yeni parola kaydedilene ya da vazgeçilene kadar router `/reset-password`'te
+/// tutar — splash'in `go('/home')`'u ekranı silemesin diye rota değil bayrak.
+final passwordRecoveryPending = ValueNotifier<bool>(false);
+
+/// Tüm yönlendirme kararları. Supabase e-posta bağlantısı
+/// (`io.kurandakimesaj://login-callback?code=…`) oturumu supabase_flutter'da
+/// açar; router'da karşılığı olmadığı için "page not found" yerine ana sayfa.
+String? appRedirect(Uri uri, {required bool recovery}) {
+  if (recovery) return uri.path == '/reset-password' ? null : '/reset-password';
+  if (uri.scheme.toLowerCase() == 'io.kurandakimesaj') return '/home';
+  return widgetDeepLinkRedirect(uri);
+}
+
 /// go_router — 5 sekmeli StatefulShellRoute + tam ekran özellik route'ları.
 final routerProvider = Provider<GoRouter>((ref) {
+  ref.listen(authChangesProvider, (_, next) {
+    if (next.value?.event == AuthChangeEvent.passwordRecovery) {
+      passwordRecoveryPending.value = true;
+    }
+  });
   final router = GoRouter(
     navigatorKey: _rootKey,
     initialLocation: '/splash',
-    redirect: (_, state) => widgetDeepLinkRedirect(state.uri),
+    refreshListenable: passwordRecoveryPending,
+    redirect: (_, state) =>
+        appRedirect(state.uri, recovery: passwordRecoveryPending.value),
     routes: [
       // Akış geçişleri (yön taşımayan): fade-through.
       GoRoute(
@@ -98,6 +122,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
           key: state.pageKey,
           child: const AuthScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        pageBuilder: (_, state) => AppPageTransitions.sharedAxis(
+          key: state.pageKey,
+          child: const ResetPasswordScreen(),
         ),
       ),
       GoRoute(
